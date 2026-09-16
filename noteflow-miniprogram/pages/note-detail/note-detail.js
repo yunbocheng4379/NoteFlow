@@ -1,7 +1,7 @@
-const { noteApi } = require('../../services/note');
-const { chatApi } = require('../../services/chat');
+const noteApi = require('../../services/note');
+const chatApi = require('../../services/chat');
 const { modelApi } = require('../../services/model');
-const { markdownParser } = require('../../utils/markdown-parser');
+const markdownParser = require('../../utils/markdown-parser');
 
 Page({
   data: {

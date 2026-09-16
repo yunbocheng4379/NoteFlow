@@ -33,7 +33,8 @@ export const generateFlashcards = (data: {
   model_name: string
   custom_prompt?: string
   card_count: number
-}): Promise<GenerateFlashcardsResult> => request.post('/flashcards/generate', data)
+}): Promise<GenerateFlashcardsResult> =>
+  request.post('/flashcards/generate', data, { timeout: 120000 })
 
 export const getFlashcardSets = (taskId: string): Promise<FlashcardSetSummary[]> =>
   request.get(`/flashcards/sets/${taskId}`)

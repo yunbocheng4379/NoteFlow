@@ -652,7 +652,7 @@ INSERT INTO credit_format_pricing (format_key, rate_per_minute, is_active, descr
 -- 充值套餐 (与截图严格对齐)
 INSERT INTO recharge_packages (code, name, price_cents, credits, unit_price_text, sort_order, badge, is_active, is_one_time, description) VALUES
   ('PKG_WELFARE',  '福利包', 99,   50,   '¥0.0198/电力', 1, '新人专享',   1, 1, '新人首次充值专享，送 50 电力'),
-  ('PKG_BASIC',    '入门包', 1,    100,  '¥0.0001/电力', 2, NULL,         1, 0, '≈5 篇 30 分钟视频'),
+  ('PKG_BASIC',    '入门包', 990,  100,  '¥0.099/电力', 2, NULL,         1, 0, '≈5 篇 30 分钟视频'),
   ('PKG_STANDARD', '标准包', 2900, 350,  '¥0.083/电力', 3, '最受欢迎',   1, 0, '≈17 篇 30 分钟视频'),
   ('PKG_PRO',      '专业包', 9900, 1500, '¥0.066/电力', 4, NULL,         1, 0, '≈75 篇 30 分钟视频');
 

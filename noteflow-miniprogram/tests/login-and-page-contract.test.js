@@ -1,0 +1,132 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const auth = require('../utils/auth');
+
+async function withMockWechat(response, run) {
+  const previousWx = global.wx;
+  const previousGetApp = global.getApp;
+  const storage = new Map();
+  const app = { globalData: { token: '', isLoggedIn: false, userInfo: null, credits: 0 } };
+  const requests = [];
+
+  global.getApp = () => app;
+  global.wx = {
+    getStorageSync: (key) => storage.get(key) || '',
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: (key) => storage.delete(key),
+    login: ({ success }) => success({ code: 'mini-program-code' }),
+    request: (options) => {
+      requests.push(options);
+      options.success(response);
+    },
+  };
+
+  try {
+    return await run({ app, requests, storage });
+  } finally {
+    global.wx = previousWx;
+    global.getApp = previousGetApp;
+  }
+}
+
+test('wechat login sends a code and persists the system token', async () => {
+  await withMockWechat(
+    { statusCode: 200, data: { code: 200, data: { token: 'wechat-jwt', user: { id: 7 } } } },
+    async ({ app, requests, storage }) => {
+      const user = await auth.wechatLogin();
+
+      assert.equal(user.id, 7);
+      assert.equal(requests.length, 1);
+      assert.match(requests[0].url, /\/api\/auth\/wechat-login$/);
+      assert.deepEqual(requests[0].data, { code: 'mini-program-code' });
+      assert.equal(requests[0].header.Authorization, undefined);
+      assert.equal(storage.get('access_token'), 'wechat-jwt');
+      assert.equal(app.globalData.token, 'wechat-jwt');
+    },
+  );
+});
+
+test('account login sends the account/password contract and persists the system token', async () => {
+  await withMockWechat(
+    { statusCode: 200, data: { code: 200, data: { token: 'account-jwt', user: { id: 8 } } } },
+    async ({ app, requests, storage }) => {
+      const user = await auth.emailLogin('person@example.com', 'correct-password');
+
+      assert.equal(user.id, 8);
+      assert.equal(requests.length, 1);
+      assert.match(requests[0].url, /\/api\/auth\/login$/);
+      assert.deepEqual(requests[0].data, {
+        account: 'person@example.com',
+        password: 'correct-password',
+      });
+      assert.equal(requests[0].header.Authorization, undefined);
+      assert.equal(storage.get('access_token'), 'account-jwt');
+      assert.equal(app.globalData.token, 'account-jwt');
+    },
+  );
+});
+
+test('wechat login errors are rendered even before the account fallback is opened', () => {
+  const wxml = fs.readFileSync(path.join(__dirname, '../pages/login/login.wxml'), 'utf8');
+  const fallbackStart = wxml.indexOf('wx:if="{{!fallbackVisible}}"');
+  const errorIndex = wxml.indexOf('class="form-error"');
+  const accountButtonIndex = wxml.indexOf('class="account-button"');
+
+  assert.notEqual(fallbackStart, -1);
+  assert.notEqual(errorIndex, -1);
+  assert.notEqual(accountButtonIndex, -1);
+  assert.ok(errorIndex > accountButtonIndex, 'login error must be outside the account form');
+});
+
+test('home defers protected configuration until a token is available', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../pages/home/home.js'), 'utf8');
+
+  assert.match(source, /onLoad\(\)\s*\{\s*\}/);
+  assert.match(source, /if \(token && !this\._configLoaded\)/);
+});
+
+test('core pages consume the direct service exports', () => {
+  const expectations = [
+    ['../pages/home/home.js', /const noteApi = require\('\.\.\/\.\.\/services\/note'\);/],
+    ['../pages/tasks/tasks.js', /const noteApi = require\('\.\.\/\.\.\/services\/note'\);/],
+    ['../pages/note-detail/note-detail.js', /const noteApi = require\('\.\.\/\.\.\/services\/note'\);/],
+    ['../pages/note-detail/note-detail.js', /const chatApi = require\('\.\.\/\.\.\/services\/chat'\);/],
+    ['../pages/note-detail/note-detail.js', /const markdownParser = require\('\.\.\/\.\.\/utils\/markdown-parser'\);/],
+    ['../pages/profile/profile.js', /const profileApi = require\('\.\.\/\.\.\/services\/profile'\);/],
+    ['../pages/profile/profile.js', /const noteApi = require\('\.\.\/\.\.\/services\/note'\);/],
+  ];
+
+  for (const [relativePath, pattern] of expectations) {
+    const source = fs.readFileSync(path.join(__dirname, relativePath), 'utf8');
+    assert.match(source, pattern, `${relativePath} must use a direct service export`);
+  }
+});
+
+test('login entry views use native navigation and canonical tap bindings', () => {
+  const expectations = [
+    ['../pages/profile/profile.wxml', /<navigator[^>]+class="login-card card-accent"[^>]+url="\/pages\/login\/login"/],
+    ['../pages/tasks/tasks.wxml', /<navigator[^>]+class="login-card card-accent"[^>]+url="\/pages\/login\/login"/],
+    ['../pages/home/home.wxml', /<navigator wx:if="\{\{!isLoggedIn\}\}"[^>]+url="\/pages\/login\/login"/s],
+    ['../pages/login/login.wxml', /bindtap="onWechatLogin"/],
+    ['../pages/login/login.wxml', /bindtap="onShowFallback"/],
+    ['../pages/login/login.wxml', /bindtap="onAccountLogin"/],
+  ];
+
+  for (const [relativePath, pattern] of expectations) {
+    const source = fs.readFileSync(path.join(__dirname, relativePath), 'utf8');
+    assert.match(source, pattern, `${relativePath} must use bindtap for interactive login flow`);
+  }
+});
+
+test('profile login navigation reports a navigation failure', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../pages/profile/profile.js'), 'utf8');
+
+  assert.match(
+    source,
+    /wx\.navigateTo\(\{\s*url: ['"]\/pages\/login\/login['"],\s*fail:/s,
+    'profile login navigation must expose failures to the user',
+  );
+});

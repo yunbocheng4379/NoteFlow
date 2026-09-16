@@ -2,7 +2,7 @@
   <view class="tasks-shell">
     <view class="tasks-header"><view><text class="eyebrow">YOUR LIBRARY</text><text class="page-title">我的笔记</text></view><text class="tasks-count" wx:if="{{isLoggedIn}}">{{tasks.length}} 条记录</text></view>
 
-    <view wx:if="{{!isLoggedIn}}" class="login-card card-accent"><view class="login-mark">↗</view><view class="login-copy"><text class="login-title">登录后查看你的笔记</text><text class="login-desc">生成记录会在这里持续保存。</text></view><view class="login-action" bind:tap="onGoLogin">登录 ›</view></view>
+    <navigator wx:if="{{!isLoggedIn}}" class="login-card card-accent" url="/pages/login/login" open-type="navigate"><view class="login-mark">↗</view><view class="login-copy"><text class="login-title">登录后查看你的笔记</text><text class="login-desc">生成记录会在这里持续保存。</text></view><view class="login-action">登录 ›</view></navigator>
 
     <block wx:elif="{{!loading && !loadError}}">
       <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}"><view class="filter-row"><block wx:for="{{filters}}" wx:key="key"><view class="filter-pill {{filter === item.key ? 'filter-active' : ''}}" data-filter="{{item.key}}" bind:tap="onFilterChange">{{item.label}}</view></block></view></scroll-view>

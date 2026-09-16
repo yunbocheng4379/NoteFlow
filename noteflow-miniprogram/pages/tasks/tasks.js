@@ -1,4 +1,4 @@
-const { noteApi } = require('../../services/note');
+const noteApi = require('../../services/note');
 const pollingManager = require('../../utils/task-polling');
 
 Page({

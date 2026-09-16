@@ -1,7 +1,7 @@
 const { parseUrl } = require('../../utils/platform-detector');
-const { noteApi } = require('../../services/note');
+const noteApi = require('../../services/note');
 const { modelApi } = require('../../services/model');
-const { profileApi } = require('../../services/profile');
+const profileApi = require('../../services/profile');
 const pollingManager = require('../../utils/task-polling');
 const { mapTaskStatus } = require('../../utils/contracts');
 const app = getApp();
@@ -15,11 +15,12 @@ Page({
     credits: 0, isLoggedIn: false,
   },
 
-  onLoad() { this.loadConfig(); },
+  onLoad() {},
 
   onShow() {
     const token = wx.getStorageSync('access_token');
     this.setData({ isLoggedIn: Boolean(token || app.globalData.isLoggedIn), credits: app.globalData.credits || 0 });
+    if (token && !this._configLoaded) this.loadConfig();
     this.loadRecentTasks();
     if (token) this.refreshCredits();
   },
@@ -30,6 +31,8 @@ Page({
   },
 
   async loadConfig() {
+    if (this._configLoading) return;
+    this._configLoading = true;
     try {
       const [providersResult, stylesResult] = await Promise.all([modelApi.getProviders(), modelApi.getNoteStyles()]);
       const providers = Array.isArray(providersResult) ? providersResult : [];
@@ -37,8 +40,11 @@ Page({
       const selectedProvider = providers[0] || null;
       const models = selectedProvider ? await modelApi.getModels(selectedProvider.id) : [];
       this.setData({ providers, models: Array.isArray(models) ? models : [], styles, selectedProvider, selectedModel: models?.[0] || null, selectedStyle: styles[0] || null });
+      this._configLoaded = true;
     } catch (error) {
       this.setData({ urlError: error.message || '配置加载失败，请稍后重试' });
+    } finally {
+      this._configLoading = false;
     }
   },
 

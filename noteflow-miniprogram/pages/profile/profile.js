@@ -1,5 +1,5 @@
-const { profileApi } = require('../../services/profile');
-const { noteApi } = require('../../services/note');
+const profileApi = require('../../services/profile');
+const noteApi = require('../../services/note');
 const { clearSession } = require('../../utils/auth');
 const app = getApp();
 
@@ -33,7 +33,15 @@ Page({
     ] : [] });
   },
 
-  onGoLogin() { wx.navigateTo({ url: '/pages/login/login' }); },
+  onGoLogin() {
+    wx.navigateTo({
+      url: '/pages/login/login',
+      fail: (error) => {
+        console.error('[Profile] Navigate to login failed:', error);
+        wx.showToast({ title: '登录页面打开失败，请重新编译小程序', icon: 'none' });
+      },
+    });
+  },
 
   onMenuTap(event) {
     const action = event.currentTarget.dataset.item.action;
