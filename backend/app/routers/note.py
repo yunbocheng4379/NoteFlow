@@ -240,12 +240,17 @@ def delete_task(task_id: str, current_user: User = Depends(get_current_user)):
 async def upload(file: UploadFile = File(...), current_user: User = Depends(get_current_user)):
     try:
         os.makedirs(UPLOAD_DIR, exist_ok=True)
-        file_location = os.path.join(UPLOAD_DIR, file.filename)
+
+        # 保留原扩展名，用 UUID 前缀避免同名覆盖（例如多人都传 screenshot.png）
+        original_name = file.filename or "upload"
+        ext = os.path.splitext(original_name)[1].lower()
+        safe_name = f"{uuid.uuid4().hex}{ext}"
+        file_location = os.path.join(UPLOAD_DIR, safe_name)
 
         with open(file_location, "wb+") as f:
             f.write(await file.read())
 
-        return R.success({"url": f"/uploads/{file.filename}"})
+        return R.success({"url": f"/uploads/{safe_name}"})
     except Exception as e:
         logger.error(f"文件上传失败: {e}", exc_info=True)
         from app.utils.error_messages import translate_upload_error

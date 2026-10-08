@@ -260,3 +260,14 @@ html, body, #root {
     opacity: 0;
   }
 }
+
+/* 用户在富文本编辑器里加的黄色高亮（Tiptap Highlight 保存为 <mark>），
+   在预览侧的 markdown-body / ReactMarkdown 内也要同样渲染。 */
+.markdown-body mark {
+  background-color: #fef08a;
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

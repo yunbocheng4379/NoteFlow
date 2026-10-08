@@ -14,6 +14,7 @@ import gfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import rehypeSlug from 'rehype-slug'
+import rehypeRaw from 'rehype-raw'
 import 'katex/dist/katex.min.css'
 import 'github-markdown-css/github-markdown-light.css'
 import { ScrollArea } from '@/components/ui/scroll-area.tsx'
@@ -31,6 +32,7 @@ import EmbeddedVideoPlayer, {
 } from '@/pages/HomePage/components/EmbeddedVideoPlayer.tsx'
 import { exportNote, type ExportFormat } from '@/services/export'
 import { updateNoteContent } from '@/services/note'
+import RichMarkdownEditor from '@/pages/HomePage/components/editor/RichMarkdownEditor'
 
 /**
  * 清理紧跟在 markdown 链接 `](url)` 后面的孤立 `*` / `**`。
@@ -114,7 +116,7 @@ const FINAL_STEP = 4 // 保存完成
 const randMs = (min: number, max: number) => Math.floor(min + Math.random() * (max - min))
 
 const remarkPlugins = [gfm, remarkMath]
-const rehypePlugins = [rehypeKatex, rehypeSlug]
+const rehypePlugins = [rehypeRaw, rehypeKatex, rehypeSlug]
 
 /**
  * 构建 ReactMarkdown components 对象，baseURL 用于修正图片路径。
@@ -308,6 +310,38 @@ function createMarkdownComponents(
               style={{ maxHeight: '500px' }}
             />
           </Zoom>
+        </div>
+      )
+    },
+    video: ({ node, src, children, ...props }: any) => {
+      let finalSrc = src
+      if (typeof finalSrc === 'string' && finalSrc.startsWith('/')) {
+        finalSrc = baseURL + finalSrc
+      }
+      return (
+        <div className="my-6 flex justify-center">
+          <video
+            {...props}
+            src={finalSrc}
+            controls
+            className="max-w-full rounded-lg bg-black shadow-md"
+            style={{ maxHeight: '500px' }}
+          >
+            {children}
+          </video>
+        </div>
+      )
+    },
+    iframe: ({ node, src, ...props }: any) => {
+      // 嵌入 YouTube / Bilibili 播放器
+      return (
+        <div className="my-6 w-full">
+          <iframe
+            {...props}
+            src={src}
+            allowFullScreen
+            className="aspect-video w-full rounded-lg border-0 bg-black shadow-md"
+          />
         </div>
       )
     },
@@ -839,13 +873,12 @@ const MarkdownViewer: FC<MarkdownViewerProps> = ({ status, currentTaskId, onNewN
         >
           {isEditing ? (
             <div className="h-full w-full overflow-hidden px-2">
-              <textarea
+              <RichMarkdownEditor
                 value={draftContent}
-                onChange={e => setDraftContent(e.target.value)}
+                onChange={setDraftContent}
                 disabled={isSaving}
-                className="h-full w-full resize-none rounded-md border border-neutral-200 p-3 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/40"
-                spellCheck={false}
-                autoFocus
+                assetBaseUrl={baseURL}
+                taskId={currentTask?.id ?? null}
               />
             </div>
           ) : selectedContent && selectedContent !== 'loading' && selectedContent !== 'empty' ? (

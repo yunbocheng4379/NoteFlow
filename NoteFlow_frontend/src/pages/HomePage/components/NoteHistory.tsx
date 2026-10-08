@@ -307,55 +307,6 @@ const NoteHistory: FC<NoteHistoryProps> = ({ onSelect, selectedId }) => {
                 </div>
               </div>
 
-              {/* 操作按钮（hover 时显示；右键菜单仍保留） */}
-              {renamingId !== task.id && (
-                <div className="invisible flex shrink-0 items-center gap-0.5 group-hover:visible">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        onClick={e => {
-                          e.stopPropagation()
-                          startRename(task.id, task.audioMeta?.title || '')
-                        }}
-                        className="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>重命名</TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        onClick={e => {
-                          e.stopPropagation()
-                          setShareTaskId(task.id)
-                        }}
-                        className="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:bg-blue-50 hover:text-blue-500"
-                      >
-                        <Share2 className="h-3.5 w-3.5" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>分享笔记</TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        onClick={e => {
-                          e.stopPropagation()
-                          setDeleteTaskId(task.id)
-                        }}
-                        className="flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:bg-red-50 hover:text-red-500"
-                      >
-                        <Trash className="h-3.5 w-3.5" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>删除</TooltipContent>
-                  </Tooltip>
-                </div>
-              )}
             </div>
           )
         })

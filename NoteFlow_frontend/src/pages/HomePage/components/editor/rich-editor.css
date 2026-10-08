@@ -1,0 +1,179 @@
+.tiptap-rich-editor {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #1f2937;
+}
+
+.tiptap-rich-editor h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin: 1.2em 0 0.6em;
+}
+.tiptap-rich-editor h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 1.1em 0 0.5em;
+}
+.tiptap-rich-editor h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 1em 0 0.4em;
+}
+.tiptap-rich-editor p {
+  margin: 0.4em 0;
+}
+.tiptap-rich-editor blockquote {
+  border-left: 3px solid #d1d5db;
+  padding-left: 0.75rem;
+  margin: 0.6em 0;
+  color: #6b7280;
+}
+.tiptap-rich-editor ul,
+.tiptap-rich-editor ol {
+  padding-left: 1.4rem;
+  margin: 0.4em 0;
+}
+.tiptap-rich-editor ul {
+  list-style: disc;
+}
+.tiptap-rich-editor ol {
+  list-style: decimal;
+}
+.tiptap-rich-editor ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.4rem;
+}
+.tiptap-rich-editor ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+.tiptap-rich-editor ul[data-type='taskList'] li > label {
+  flex-shrink: 0;
+  margin-top: 0.35rem;
+}
+.tiptap-rich-editor hr {
+  border: none;
+  border-top: 1px solid #e5e7eb;
+  margin: 1em 0;
+}
+.tiptap-rich-editor a {
+  color: #2563eb;
+  text-decoration: underline;
+}
+.tiptap-rich-editor img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  display: block;
+  margin: 0.6em 0;
+}
+.tiptap-rich-editor video {
+  max-width: 100%;
+  border-radius: 6px;
+  display: block;
+  margin: 0.6em 0;
+  background: #000;
+}
+.tiptap-rich-editor iframe {
+  width: 100%;
+  min-height: 320px;
+  border: 0;
+  border-radius: 6px;
+  margin: 0.6em 0;
+  background: #000;
+}
+.tiptap-rich-editor pre {
+  background: #0b1021;
+  color: #f8f8f2;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0.6em 0;
+}
+.tiptap-rich-editor pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.tiptap-rich-editor code {
+  background: #f1f5f9;
+  color: #be185d;
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.tiptap-rich-editor table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.6em 0;
+  table-layout: fixed;
+}
+.tiptap-rich-editor table th,
+.tiptap-rich-editor table td {
+  border: 1px solid #e5e7eb;
+  padding: 0.4rem 0.6rem;
+  vertical-align: top;
+  min-width: 60px;
+}
+.tiptap-rich-editor table th {
+  background: #f9fafb;
+  font-weight: 600;
+}
+.tiptap-rich-editor .ProseMirror:focus {
+  outline: none;
+}
+.tiptap-rich-editor .ProseMirror-selectednode {
+  outline: 2px solid #2563eb;
+  border-radius: 4px;
+}
+
+/* AI 面板打开期间，用 ProseMirror decoration 画一个持久蓝色底色，
+   取代会随编辑器失焦消失的原生选区高亮。 */
+.tiptap-rich-editor .ai-selection-highlight {
+  background-color: rgba(37, 99, 235, 0.22);
+  border-radius: 2px;
+}
+
+.tiptap-rich-editor mark,
+.tiptap-rich-editor .note-highlight {
+  background-color: #fef08a;
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* lowlight / highlight.js 基础配色（与预览侧 atom-dark 风格接近） */
+.tiptap-rich-editor .hljs-keyword,
+.tiptap-rich-editor .hljs-built_in {
+  color: #ff79c6;
+}
+.tiptap-rich-editor .hljs-string {
+  color: #f1fa8c;
+}
+.tiptap-rich-editor .hljs-number,
+.tiptap-rich-editor .hljs-literal {
+  color: #bd93f9;
+}
+.tiptap-rich-editor .hljs-comment {
+  color: #6272a4;
+  font-style: italic;
+}
+.tiptap-rich-editor .hljs-title,
+.tiptap-rich-editor .hljs-function,
+.tiptap-rich-editor .hljs-section {
+  color: #50fa7b;
+}
+.tiptap-rich-editor .hljs-attr,
+.tiptap-rich-editor .hljs-variable {
+  color: #8be9fd;
+}
+.tiptap-rich-editor .hljs-tag,
+.tiptap-rich-editor .hljs-name {
+  color: #ff5555;
+}

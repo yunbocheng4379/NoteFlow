@@ -72,6 +72,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: path => path.replace(/^\/static/, '/static'),
         },
+        '/uploads': {
+          target: apiProxyTarget,
+          changeOrigin: true,
+          rewrite: path => path.replace(/^\/uploads/, '/uploads'),
+        },
       },
     },
   }
