@@ -166,12 +166,12 @@ function createMarkdownComponents(
       </p>
     ),
     a: ({ href, children, ...props }: any) => {
-      const isOriginLink =
-        typeof children[0] === 'string' &&
-        (children[0] as string).startsWith('原片 @')
+      const childList = Array.isArray(children) ? children : children != null ? [children] : []
+      const firstChild = childList[0]
+      const isOriginLink = typeof firstChild === 'string' && firstChild.startsWith('原片 @')
 
       if (isOriginLink) {
-        const timeMatch = (children[0] as string).match(/原片 @ (\d{1,2}):(\d{2})/)
+        const timeMatch = (firstChild as string).match(/原片 @ (\d{1,2}):(\d{2})/)
         const timeText = timeMatch ? `${timeMatch[1]}:${timeMatch[2]}` : '原片'
 
         // 可嵌入平台（B站/YouTube）：点击在页面内播放器定位播放
