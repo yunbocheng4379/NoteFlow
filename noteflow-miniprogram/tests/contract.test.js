@@ -69,6 +69,7 @@ test('builds a complete home generation form', () => {
 });
 
 test('unwraps success and throws business errors', () => {
+  assert.deepEqual(unwrapResponse({ code: 0, msg: 'success', data: { ok: true } }), { ok: true });
   assert.deepEqual(unwrapResponse({ code: 200, data: { ok: true } }), { ok: true });
   assert.throws(() => unwrapResponse({ code: 400, msg: '参数错误' }), {
     code: 400,

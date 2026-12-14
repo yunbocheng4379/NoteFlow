@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const auth = require('../utils/auth');
 
@@ -34,7 +35,7 @@ async function withMockWechat(response, run) {
 
 test('wechat login sends a code and persists the system token', async () => {
   await withMockWechat(
-    { statusCode: 200, data: { code: 200, data: { token: 'wechat-jwt', user: { id: 7 } } } },
+    { statusCode: 200, data: { code: 0, msg: 'success', data: { token: 'wechat-jwt', user: { id: 7 } } } },
     async ({ app, requests, storage }) => {
       const user = await auth.wechatLogin();
 
@@ -45,6 +46,30 @@ test('wechat login sends a code and persists the system token', async () => {
       assert.equal(requests[0].header.Authorization, undefined);
       assert.equal(storage.get('access_token'), 'wechat-jwt');
       assert.equal(app.globalData.token, 'wechat-jwt');
+    },
+  );
+});
+
+test('production WeChat success saves the session and opens phone binding', async () => {
+  await withMockWechat(
+    { statusCode: 200, data: { code: 0, msg: 'success', data: { token: 'wechat-jwt', user: { id: 7, phone: null } } } },
+    async ({ storage }) => {
+      let page;
+      let visited;
+      wx.redirectTo = ({ url }) => { visited = url; };
+      const source = fs.readFileSync(path.join(__dirname, '../pages/login/login.js'), 'utf8');
+      vm.runInNewContext(source, {
+        require: () => auth,
+        wx,
+        Page: definition => { page = definition; },
+      });
+      page.setData = data => Object.assign(page.data, data);
+
+      await page.onWechatLogin();
+
+      assert.equal(page.data.error, '');
+      assert.equal(storage.get('access_token'), 'wechat-jwt');
+      assert.equal(visited, '/pages/account/account?afterLogin=1');
     },
   );
 });

@@ -6,7 +6,7 @@
 .brand-logo { width: 62rpx; height: 32rpx; }
 .header-logo { color: #292D2A; font-size: 35rpx; font-weight: 650; letter-spacing: -1rpx; }
 .credit-pill { gap: 8rpx; padding: 10rpx 16rpx; background: #EEECE3; border: 1rpx solid #E6E2D8; border-radius: 30rpx; font-size: 24rpx; font-weight: 600; }
-.credit-pill image { width: 25rpx; height: 25rpx; }
+.credit-pill-icon { width: 25rpx; height: 25rpx; }
 .credit-pill-label { color: #83867C; font-size: 20rpx; font-weight: 400; }
 .home-intro { position: relative; display: flex; align-items: center; padding: 54rpx 0 42rpx; }
 .intro-main { position: relative; z-index: 1; }
@@ -19,7 +19,7 @@
 .section-index { font-size: 18rpx; color: #AAA897; font-weight: 400; font-family: Georgia, serif; }
 .section-note { color: #96998E; font-size: 19rpx; }
 .section-link { gap: 4rpx; color: #85897F; font-size: 21rpx; }
-.section-link image { width: 20rpx; height: 20rpx; opacity: .4; }
+.section-link-icon { width: 20rpx; height: 20rpx; opacity: .4; }
 .input-card, .config-card, .generating-card { background: #FFFEFA; border: 1rpx solid #E6E3D9; border-radius: 24rpx; }
 .input-card { padding: 26rpx 28rpx 23rpx; }
 .input-heading, .input-label, .input-footer, .config-heading, .progress-head, .progress-foot { display: flex; align-items: center; justify-content: space-between; }
@@ -27,7 +27,7 @@
 .ui-icon { width: 30rpx; height: 30rpx; }
 .input-tag { color: #8D9481; font-size: 18rpx; background: #F0F1E9; border-radius: 6rpx; padding: 3rpx 10rpx; }
 .clear-button { padding: 4rpx; }
-.clear-button image { width: 28rpx; height: 28rpx; opacity: .5; }
+.clear-icon { width: 28rpx; height: 28rpx; opacity: .5; }
 .url-input { width: 100%; height: 84rpx; margin-top: 14rpx; font-size: 28rpx; color: #292D2A; }
 .input-footer { padding-top: 16rpx; border-top: 1rpx solid #F0EEE7; min-height: 42rpx; }
 .input-hint, .inline-status { color: #9A9C91; font-size: 19rpx; }
@@ -50,7 +50,7 @@
 .submit-arrow { position: absolute; right: 28rpx; width: 31rpx; height: 31rpx; opacity: .8; }
 .cost-hint { display: block; margin-top: 14rpx; color: #96998E; font-size: 19rpx; }
 .process-caption { display: flex; align-items: center; justify-content: center; gap: 18rpx; margin-top: 22rpx; font-size: 18rpx; color: #9A9C91; }
-.process-caption view { width: 20rpx; height: 1rpx; background: #D9D9CD; }
+.process-divider { width: 20rpx; height: 1rpx; background: #D9D9CD; }
 .generating-card { padding: 22rpx; margin-bottom: 20rpx; text-align: left; }
 .progress-head { font-size: 23rpx; }.progress-number { color: #A87D49; }
 .progress-track { margin: 20rpx 0; height: 5rpx; background: #E8E9DF; border-radius: 6rpx; overflow: hidden; }
@@ -59,11 +59,11 @@
 .recent-section { margin-top: 55rpx; }
 .recent-card { display: flex; align-items: center; gap: 20rpx; margin-bottom: 14rpx; padding: 24rpx 21rpx; border: 1rpx solid #E9E6DD; background: #FFFEFA; border-radius: 20rpx; }
 .recent-icon { width: 66rpx; height: 76rpx; padding: 17rpx 12rpx; background: #EFEEE6; border-radius: 11rpx; flex-shrink: 0; }
-.recent-icon image { width: 100%; height: 100%; opacity: .7; }
+.recent-note-icon { width: 100%; height: 100%; opacity: .7; }
 .recent-body { flex: 1; min-width: 0; }
 .recent-title { display: -webkit-box; overflow: hidden; color: #3C4338; font-size: 25rpx; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .recent-meta { display: flex; gap: 12rpx; margin-top: 10rpx; color: #999D92; font-size: 19rpx; }
 .meta-separator { color: #CFD0C6; }.recent-arrow { width: 22rpx; height: 22rpx; opacity: .35; }
 .support-card { display: flex; align-items: center; gap: 23rpx; margin-top: 55rpx; padding: 26rpx 0; border-top: 1rpx solid #E7E5DD; border-bottom: 1rpx solid #E7E5DD; }
-.support-card image { width: 46rpx; height: 46rpx; opacity: .6; }
+.support-icon { width: 46rpx; height: 46rpx; opacity: .6; }
 .support-title, .support-copy { display: block; }.support-title { color: #626957; font-size: 25rpx; }.support-copy { margin-top: 6rpx; color: #A0A295; font-size: 20rpx; }

@@ -29,7 +29,7 @@
         <text>NF</text>
       </view>
       <view class="duration-tag" wx:if="{{durationText !== '0:00'}}">
-        <text>{{durationText}}</text>
+        <text class="duration-text">{{durationText}}</text>
       </view>
       <view
         class="platform-tag"

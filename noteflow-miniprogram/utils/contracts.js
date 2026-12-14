@@ -45,7 +45,7 @@ function buildGeneratePayload(form = {}) {
 
 function unwrapResponse(body) {
   if (!body || typeof body !== 'object' || !('code' in body)) return body;
-  if (body.code === 200 || body.success === true) {
+  if (body.code === 0 || body.code === 200 || body.success === true) {
     return body.data !== undefined ? body.data : body;
   }
   const error = new Error(body.msg || body.message || '请求失败');

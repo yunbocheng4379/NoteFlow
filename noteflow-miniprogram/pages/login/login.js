@@ -65,7 +65,10 @@ Page({
       const user = await wechatLogin();
       if (!user?.phone) {
         this.setData({ loading: false });
-        wx.redirectTo({ url: '/pages/account/account?afterLogin=1' });
+        wx.redirectTo({
+          url: '/pages/account/account?afterLogin=1',
+          fail: () => this.finishLogin(),
+        });
         return;
       }
       this.finishLogin();

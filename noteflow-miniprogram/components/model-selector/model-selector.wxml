@@ -4,7 +4,7 @@
     <view class="sheet-header">
       <text class="sheet-title">选择模型与风格</text>
       <view class="sheet-close" bind:tap="onClose">
-        <text>✕</text>
+        <text class="sheet-close-text">✕</text>
       </view>
     </view>
 

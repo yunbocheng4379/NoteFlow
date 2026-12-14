@@ -118,7 +118,7 @@
   border-radius: 6rpx;
 }
 
-.duration-tag text {
+.duration-text {
   color: #FFFFFF;
   font-size: 22rpx;
 }
