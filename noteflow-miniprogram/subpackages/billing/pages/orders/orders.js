@@ -3,8 +3,8 @@
  *
  * 展示用户的充值/订阅订单列表。支持分页加载、下拉刷新。
  */
-const billingService = require('../../../services/billing');
-const { formatRelativeTime } = require('../../../utils/format');
+const billingService = require('../../../../services/billing');
+const { formatRelativeTime } = require('../../../../utils/format');
 
 const STATUS_MAP = {
   'pending': { label: '待支付', color: '#FFC300' },

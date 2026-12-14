@@ -4,7 +4,7 @@
  * 间隔重复学习模式。卡片正反面翻转，用户自评掌握程度。
  * 支持从闪记卡库加载，或从生成结果直接进入。
  */
-const flashcardService = require('../../../services/flashcard');
+const flashcardService = require('../../../../services/flashcard');
 
 // 掌握程度
 const RATINGS = [

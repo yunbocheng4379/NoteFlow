@@ -52,7 +52,7 @@
       <button
         class="send-btn {{sending ? 'disabled' : ''}}"
         bindtap="onSend"
-        disabled="{{sending || !inputValue.trim()}}"
+        disabled="{{sending || !hasInput}}"
       >
         {{sending ? '...' : '发送'}}
       </button>

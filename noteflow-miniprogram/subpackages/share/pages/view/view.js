@@ -4,9 +4,9 @@
  * 其他用户通过分享链接进入该页面，可查看笔记内容预览。
  * 底部引导用户进入小程序（或下载/注册）。
  */
-const shareService = require('../../../services/share');
-const markdownParser = require('../../../utils/markdown-parser');
-const { formatRelativeTime } = require('../../../utils/format');
+const shareService = require('../../../../services/share');
+const markdownParser = require('../../../../utils/markdown-parser');
+const { formatRelativeTime } = require('../../../../utils/format');
 
 Page({
   data: {

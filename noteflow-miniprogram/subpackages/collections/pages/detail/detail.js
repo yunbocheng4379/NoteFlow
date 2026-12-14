@@ -3,8 +3,8 @@
  *
  * 展示合集中的笔记列表，支持从合集中移除笔记、重命名合集。
  */
-const collectionService = require('../../../services/collection');
-const { formatRelativeTime } = require('../../../utils/format');
+const collectionService = require('../../../../services/collection');
+const { formatRelativeTime } = require('../../../../utils/format');
 
 Page({
   data: {

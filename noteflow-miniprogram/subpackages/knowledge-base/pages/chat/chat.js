@@ -4,12 +4,13 @@
  * 基于用户所有笔记的 RAG 问答。输入问题后，后端检索相关笔记段落
  * 并调用 LLM 生成回答。支持流式显示。
  */
-const kbService = require('../../../services/knowledge-base');
+const kbService = require('../../../../services/knowledge-base');
 
 Page({
   data: {
     messages: [],
     inputValue: '',
+    hasInput: false,
     sending: false,
     scrollToView: '',
     knowledgeBaseReady: false,
@@ -29,7 +30,8 @@ Page({
   },
 
   onInput(e) {
-    this.setData({ inputValue: e.detail.value });
+    const inputValue = e.detail.value;
+    this.setData({ inputValue, hasInput: Boolean(inputValue.trim()) });
   },
 
   async onSend() {
@@ -43,6 +45,7 @@ Page({
     this.setData({
       messages,
       inputValue: '',
+      hasInput: false,
       sending: true,
       scrollToView: `msg-${messages.length - 1}`,
     });

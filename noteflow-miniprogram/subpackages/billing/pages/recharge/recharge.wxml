@@ -31,7 +31,7 @@
           <text class="price-num">{{item.price}}</text>
         </view>
         <view class="package-unit-price">
-          <text>约 ¥{{(item.price / item.credits * 100).toFixed(2)}}/积分</text>
+          <text>约 ¥{{item.unitPrice}}/积分</text>
         </view>
       </view>
     </view>

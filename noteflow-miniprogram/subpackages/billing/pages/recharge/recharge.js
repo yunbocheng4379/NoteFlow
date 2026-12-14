@@ -4,8 +4,7 @@
  * 展示积分套餐列表，支持微信支付购买积分。
  * 包含套餐选择、金额计算、支付流程。
  */
-const billingService = require('../../../services/billing');
-const { showToast, showLoading, hideLoading } = require('../../../utils/request');
+const billingService = require('../../../../services/billing');
 
 // 积分套餐
 const CREDIT_PACKAGES = [
@@ -17,7 +16,10 @@ const CREDIT_PACKAGES = [
 
 Page({
   data: {
-    packages: CREDIT_PACKAGES,
+    packages: CREDIT_PACKAGES.map(pkg => ({
+      ...pkg,
+      unitPrice: (pkg.price / pkg.credits * 100).toFixed(2),
+    })),
     selectedIdx: 1,
     loading: false,
     credits: 0,

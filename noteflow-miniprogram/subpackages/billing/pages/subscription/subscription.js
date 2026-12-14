@@ -4,7 +4,7 @@
  * 展示订阅方案（月/季/年），含权益对比。
  * 支持微信支付订阅。
  */
-const billingService = require('../../../services/billing');
+const billingService = require('../../../../services/billing');
 
 const PLANS = [
   {

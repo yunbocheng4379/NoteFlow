@@ -4,8 +4,8 @@
  * 从指定笔记生成闪记卡。用户选择笔记 → 选择卡片数量 → 生成 → 预览。
  * 生成后可保存到闪记卡库或开始学习。
  */
-const flashcardService = require('../../../services/flashcard');
-const noteService = require('../../../services/note');
+const flashcardService = require('../../../../services/flashcard');
+const noteService = require('../../../../services/note');
 
 Page({
   data: {

@@ -3,8 +3,8 @@
  *
  * 展示用户创建的笔记合集。支持新建合集、进入合集详情。
  */
-const collectionService = require('../../../services/collection');
-const { formatRelativeTime } = require('../../../utils/format');
+const collectionService = require('../../../../services/collection');
+const { formatRelativeTime } = require('../../../../utils/format');
 
 Page({
   data: {
