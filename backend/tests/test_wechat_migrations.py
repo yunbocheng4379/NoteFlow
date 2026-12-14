@@ -14,13 +14,16 @@ class _ScalarResult:
 
 
 class _Connection:
-    def __init__(self, existing_columns=()):
+    def __init__(self, existing_columns=(), required_credentials=()):
         self.existing_columns = set(existing_columns)
+        self.required_credentials = set(required_credentials)
         self.statements = []
 
-    def execute(self, statement):
+    def execute(self, statement, params=None):
         sql = str(statement)
         self.statements.append(sql)
+        if "IS_NULLABLE = 'NO'" in sql:
+            return _ScalarResult(1 if params["column_name"] in self.required_credentials else None)
         if "INFORMATION_SCHEMA.COLUMNS" in sql:
             for column in self.existing_columns:
                 if f"COLUMN_NAME = '{column}'" in sql:
@@ -70,3 +73,17 @@ def test_mysql_migration_is_idempotent_when_columns_exist():
     migrate_add_wechat_login._run_mysql(_Engine(connection))
 
     assert not any(sql.startswith("ALTER TABLE users") for sql in connection.statements)
+
+
+def test_mysql_migration_relaxes_required_credentials_for_wechat_users():
+    connection = _Connection(
+        existing_columns={"wechat_openid", "wechat_unionid"},
+        required_credentials={"email", "hashed_password"},
+    )
+
+    migrate_add_wechat_login._run_mysql(_Engine(connection))
+
+    alter_statements = [sql for sql in connection.statements if sql.startswith("ALTER TABLE users")]
+    assert len(alter_statements) == 1
+    assert "MODIFY COLUMN email VARCHAR(128) NULL" in alter_statements[0]
+    assert "MODIFY COLUMN hashed_password VARCHAR(256) NULL" in alter_statements[0]

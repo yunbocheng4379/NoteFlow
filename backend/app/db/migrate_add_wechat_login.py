@@ -78,6 +78,25 @@ def _run_mysql(engine):
             print(f"[wechat-migrate] MySQL 执行: {sql}")
             conn.execute(text(sql))
 
+        nullable_credentials = (
+            ("email", "VARCHAR(128) NULL COMMENT '邮箱地址，全局唯一，微信用户可为空'"),
+            ("hashed_password", "VARCHAR(256) NULL COMMENT 'bcrypt 哈希后的密码，微信用户可为空'"),
+        )
+        alter_clauses = []
+        for column_name, definition in nullable_credentials:
+            requires_change = conn.execute(
+                text(
+                    "SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS "
+                    "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' "
+                    "AND COLUMN_NAME = :column_name AND IS_NULLABLE = 'NO'"
+                ),
+                {"column_name": column_name},
+            ).scalar()
+            if requires_change:
+                alter_clauses.append(f"MODIFY COLUMN {column_name} {definition}")
+        if alter_clauses:
+            conn.execute(text("ALTER TABLE users " + ", ".join(alter_clauses)))
+
         conn.commit()
     print("[wechat-migrate] MySQL: 迁移完成")
 
