@@ -1,0 +1,23 @@
+<view class="account-page">
+  <text class="heading">账号与安全</text>
+  <text class="description">管理用于登录 NoteFlow 的手机号和微信。</text>
+  <view wx:if="{{user}}" class="account-card">
+    <text class="label">手机号</text>
+    <text wx:if="{{user.phone}}" class="description">已绑定 {{user.phone}}</text>
+    <block wx:else>
+      <input class="field" type="number" maxlength="11" value="{{phone}}" bindinput="onPhoneInput" placeholder="手机号" />
+      <view class="code-row">
+        <input class="field" type="number" maxlength="6" value="{{code}}" bindinput="onCodeInput" placeholder="短信验证码" />
+        <button size="mini" class="secondary" bindtap="onSendCode" disabled="{{sending || seconds || busy}}">{{seconds ? seconds + ' 秒后重发' : '发送验证码'}}</button>
+      </view>
+      <button class="primary" bindtap="onBindPhone" loading="{{busy}}" disabled="{{busy || sending}}">绑定手机号</button>
+    </block>
+  </view>
+  <view wx:if="{{user}}" class="account-card wechat-row">
+    <view><text class="label">微信</text><text class="description">{{user.wechat_linked ? '已绑定，可用微信登录此账号' : '绑定后可在小程序和 PC 端用微信登录'}}</text></view>
+    <button wx:if="{{!user.wechat_linked}}" size="mini" class="secondary" bindtap="onLinkWechat" disabled="{{busy || sending}}">绑定微信</button>
+  </view>
+  <text wx:if="{{error}}" class="error">{{error}}</text>
+  <button wx:if="{{error && !user}}" size="mini" class="secondary" bindtap="loadAccount">重新加载</button>
+  <button wx:if="{{afterLogin}}" class="secondary next" bindtap="onHome">{{user.phone ? '返回首页' : '稍后绑定'}}</button>
+</view>

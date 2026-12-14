@@ -30,6 +30,7 @@ export interface AuthResult {
 export interface WechatMiniQrResult {
   qr_image: string
   state: string
+  verifier: string
   expires_in: number
 }
 
@@ -142,10 +143,10 @@ export const authApi = {
       suppressToast: true,
     }),
 
-  wechatMiniExchange: (state: string) =>
+  wechatMiniExchange: (state: string, verifier: string) =>
     request.post<any, WechatExchangeResult>(
       '/auth/wechat/mini/exchange',
-      { state },
+      { state, verifier },
       { suppressToast: true },
     ),
 }

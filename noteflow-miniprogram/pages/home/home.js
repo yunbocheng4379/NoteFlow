@@ -19,8 +19,18 @@ Page({
 
   onShow() {
     const token = wx.getStorageSync('access_token');
+    if (this._configToken !== token) {
+      this._configLoaded = false;
+      this._configToken = token;
+    }
     this.setData({ isLoggedIn: Boolean(token || app.globalData.isLoggedIn), credits: app.globalData.credits || 0 });
-    if (token && !this._configLoaded) this.loadConfig();
+    const preferredModel = wx.getStorageSync('preferred_model');
+    if (token && (!this._configLoaded || preferredModel !== this._preferredModel)) {
+      this._preferredModel = preferredModel;
+      this.loadConfig();
+    }
+    if (token && this.data.videoUrl && !this.data.urlParsed) this.parseVideoUrl();
+    if (token && this.data.pendingTaskId) this.startPolling(this.data.pendingTaskId);
     this.loadRecentTasks();
     if (token) this.refreshCredits();
   },
@@ -30,16 +40,24 @@ Page({
     if (this.data.pendingTaskId) pollingManager.stop(this.data.pendingTaskId);
   },
 
+  onHide() {
+    if (this._parseTimer) clearTimeout(this._parseTimer);
+    if (this.data.pendingTaskId) pollingManager.stop(this.data.pendingTaskId);
+  },
+
   async loadConfig() {
     if (this._configLoading) return;
     this._configLoading = true;
     try {
-      const [providersResult, stylesResult] = await Promise.all([modelApi.getProviders(), modelApi.getNoteStyles()]);
+      const [providersResult, stylesResult, availableModels] = await Promise.all([
+        modelApi.getProviders(), modelApi.getNoteStyles(), modelApi.getAvailableModels(),
+      ]);
       const providers = Array.isArray(providersResult) ? providersResult : [];
       const styles = Array.isArray(stylesResult) ? stylesResult : [];
-      const selectedProvider = providers[0] || null;
-      const models = selectedProvider ? await modelApi.getModels(selectedProvider.id) : [];
-      this.setData({ providers, models: Array.isArray(models) ? models : [], styles, selectedProvider, selectedModel: models?.[0] || null, selectedStyle: styles[0] || null });
+      const preferred = availableModels.find(model => model.id != null && String(model.id) === this._preferredModel);
+      const selectedProvider = providers.find(provider => preferred && String(provider.id) === String(preferred.provider_id)) || providers.find(provider => availableModels.some(model => String(model.provider_id) === String(provider.id))) || null;
+      const models = selectedProvider ? availableModels.filter(model => String(model.provider_id) === String(selectedProvider.id)) : [];
+      this.setData({ providers, models: Array.isArray(models) ? models : [], styles, selectedProvider, selectedModel: models.find(model => model === preferred) || models[0] || null, selectedStyle: styles[0] || null });
       this._configLoaded = true;
     } catch (error) {
       this.setData({ urlError: error.message || '配置加载失败，请稍后重试' });
@@ -68,13 +86,14 @@ Page({
 
   onUrlInput(event) {
     const videoUrl = event.detail.value;
-    this.setData({ videoUrl, urlParsed: false, urlError: '', videoInfo: null });
+    this.setData({ videoUrl, urlParsed: false, urlLoading: false, urlError: '', videoInfo: null });
     if (this._parseTimer) clearTimeout(this._parseTimer);
     if (videoUrl.trim().length >= 5) this._parseTimer = setTimeout(() => this.parseVideoUrl(), 600);
   },
 
   async parseVideoUrl() {
     const videoUrl = this.data.videoUrl.trim();
+    if (!wx.getStorageSync('access_token')) return;
     const platform = parseUrl(videoUrl);
     if (!platform) {
       this.setData({ urlParsed: false, urlLoading: false, urlError: '暂不支持这个链接，请粘贴 B站、YouTube、抖音或快手视频' });
@@ -83,8 +102,11 @@ Page({
     this.setData({ urlLoading: true, urlError: '' });
     try {
       const result = await noteApi.getVideoInfo(videoUrl);
+      if (this.data.videoUrl.trim() !== videoUrl) return;
       this.setData({ urlParsed: true, urlLoading: false, videoInfo: { title: result?.title || '未命名视频', cover_url: result?.cover_url || result?.thumbnail || '', duration: result?.duration || 0, platform, description: result?.description || '' } });
-    } catch (error) { this.setData({ urlLoading: false, urlError: error.message || '视频信息获取失败，请重试' }); }
+    } catch (error) {
+      if (this.data.videoUrl.trim() === videoUrl) this.setData({ urlLoading: false, urlError: error.message || '视频信息获取失败，请重试' });
+    }
   },
 
   onRetryParse() { this.parseVideoUrl(); },
@@ -105,6 +127,7 @@ Page({
   onSelectStyle(event) { this.setData({ selectedStyle: event.detail.style }); },
 
   async onSubmit() {
+    if (this.data.submitting || this.data.pendingTaskId) return;
     if (!this.data.isLoggedIn) { wx.navigateTo({ url: '/pages/login/login' }); return; }
     const { videoUrl, videoInfo, selectedProvider, selectedModel, selectedStyle } = this.data;
     if (!videoUrl || !videoInfo) { wx.showToast({ title: '先粘贴并识别视频链接', icon: 'none' }); return; }
@@ -140,6 +163,7 @@ Page({
 
   onRecentTaskTap(event) {
     const task = event.currentTarget.dataset.task;
+    if (!task) { wx.switchTab({ url: '/pages/tasks/tasks' }); return; }
     if (task?.id && task.status === 'success') wx.navigateTo({ url: `/pages/note-detail/note-detail?id=${task.id}` });
     else if (task?.status === 'processing' || task?.status === 'pending') wx.switchTab({ url: '/pages/tasks/tasks' });
   },

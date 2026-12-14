@@ -5,6 +5,8 @@
 """
 
 import os
+import logging
+import re
 import secrets
 from datetime import datetime
 
@@ -14,6 +16,25 @@ from sqlalchemy.orm import Session
 
 from app.auth.jwt_handler import create_access_token
 from app.db.models.users import User
+
+
+class _WechatLoginLogFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if any(f"api.weixin.qq.com/{path}" in message for path in (
+            "sns/jscode2session", "cgi-bin/token", "wxa/getwxacodeunlimit",
+        )):
+            record.msg = re.sub(
+                r'([?&](?:secret|js_code|access_token)=)[^&\s"]+',
+                r'\1[redacted]',
+                message,
+            )
+            record.args = ()
+        return True
+
+
+# HTTPX logs full request URLs at INFO, including code2session credentials.
+logging.getLogger("httpx").addFilter(_WechatLoginLogFilter())
 
 
 class WechatMiniProgramError(Exception):
@@ -68,10 +89,14 @@ def find_or_create_wechat_user(
     from app.services.billing import credit_ledger, referral_service
 
     user = db.query(User).filter(User.wechat_openid == openid).first()
-    if user is None and unionid:
-        user = db.query(User).filter(User.wechat_unionid == unionid).first()
+    union_user = db.query(User).filter(User.wechat_unionid == unionid).first() if unionid else None
+    if user is not None and union_user is not None and user.id != union_user.id:
+        raise WechatMiniProgramError("微信账号关联冲突，请联系客服处理")
+    user = user or union_user
 
     if user is not None:
+        if unionid and user.wechat_unionid not in (None, unionid):
+            raise WechatMiniProgramError("微信账号关联冲突，请联系客服处理")
         if user.wechat_openid and user.wechat_openid != openid:
             raise WechatMiniProgramError("微信账号关联冲突，请联系客服处理")
         if not user.wechat_openid:

@@ -27,9 +27,10 @@ Page({
 
   buildMenu(isLoggedIn) {
     this.setData({ menuItems: isLoggedIn ? [
-      { key: 'notes', symbol: '□', title: '我的笔记', desc: '查看与管理生成记录', action: 'notes' },
-      { key: 'usage', symbol: '·', title: '余额与用量', desc: '当前电力与生成统计', action: 'usage' },
-      { key: 'help', symbol: '?', title: '帮助与反馈', desc: '遇到问题？告诉我们', action: 'help' },
+      { key: 'account', icon: '/images/icons/profile.png', title: '账号与安全', desc: '绑定手机号和微信', action: 'account' },
+      { key: 'notes', icon: '/images/icons/note.png', title: '我的笔记', desc: '查看与管理生成记录', action: 'notes' },
+      { key: 'usage', icon: '/images/icons/bolt.png', title: '余额与用量', desc: '当前电力与生成统计', action: 'usage' },
+      { key: 'help', icon: '/images/icons/help.png', title: '帮助与反馈', desc: '遇到问题？告诉我们', action: 'help' },
     ] : [] });
   },
 
@@ -46,6 +47,7 @@ Page({
   onMenuTap(event) {
     const action = event.currentTarget.dataset.item.action;
     if (action === 'notes') wx.switchTab({ url: '/pages/tasks/tasks' });
+    else if (action === 'account') wx.navigateTo({ url: '/pages/account/account' });
     else wx.showToast({ title: action === 'usage' ? '余额功能即将开放' : '欢迎反馈你的想法', icon: 'none' });
   },
 

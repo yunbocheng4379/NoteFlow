@@ -4,7 +4,6 @@
  * Flow: wx.login() → POST /api/auth/wechat-login → JWT token
  */
 
-const ENV = require('../.env.js');
 const { saveSessionPayload } = require('./contracts');
 
 function saveSession(result) {
@@ -56,6 +55,17 @@ async function wechatLogin() {
   }
 }
 
+async function linkWechat() {
+  const { code } = await _wxLogin();
+  const { request } = require('./request');
+  return request({
+    url: '/api/auth/wechat/link',
+    method: 'POST',
+    data: { code },
+    suppressToast: true,
+  });
+}
+
 /**
  * Phone + verification code login
  */
@@ -64,8 +74,9 @@ async function phoneLogin(phone, code) {
   const result = await request({
     url: '/api/auth/login-by-code',
     method: 'POST',
-    data: { phone, code },
+    data: { target: phone, target_type: 'phone', code },
     noAuth: true,
+    suppressToast: true,
   });
 
   return saveSession(result);
@@ -102,13 +113,14 @@ async function register(username, email, password) {
 /**
  * Send verification code
  */
-async function sendCode(phone) {
+async function sendCode(phone, purpose = 'login') {
   const { request } = require('./request');
   return request({
     url: '/api/auth/send-code',
     method: 'POST',
-    data: { phone },
-    noAuth: true,
+    data: { target: phone, target_type: 'phone', purpose },
+    noAuth: purpose === 'login',
+    suppressToast: true,
   });
 }
 
@@ -220,6 +232,7 @@ function getWechatUserProfile() {
 
 module.exports = {
   wechatLogin,
+  linkWechat,
   phoneLogin,
   emailLogin,
   register,

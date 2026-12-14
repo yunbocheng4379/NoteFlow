@@ -1,7 +1,8 @@
 """微信小程序登录服务的隔离测试。"""
 
+import logging
+
 from datetime import datetime
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +14,21 @@ import app.db.init_db  # noqa: F401
 from app.db.engine import Base
 from app.db.models.users import User
 from main import app as fastapi_app
+
+
+def test_wechat_login_request_logs_redact_secret_and_code():
+    from app.services.wechat_miniprogram import _WechatLoginLogFilter
+
+    record = logging.LogRecord(
+        "httpx", logging.INFO, __file__, 0,
+        'HTTP Request: %s %s "HTTP/1.1 200 OK"',
+        ("GET", "https://api.weixin.qq.com/sns/jscode2session?appid=test-app&secret=TEST_SECRET&js_code=TEST_CODE&grant_type=authorization_code"),
+        None,
+    )
+    assert _WechatLoginLogFilter().filter(record)
+    assert "TEST_SECRET" not in record.getMessage()
+    assert "TEST_CODE" not in record.getMessage()
+    assert "appid=test-app" in record.getMessage()
 
 
 client = TestClient(fastapi_app)
@@ -65,6 +81,25 @@ class FakeRedis:
 
     def getdel(self, key):
         return self.values.pop(key, None)
+
+    def eval(self, script, keys, key):
+        state = self.get(key)
+        if state and state.startswith("pending:"):
+            self.set(key, "processing")
+            return state.split(":", 1)[1]
+        return None
+
+    def pipeline(self, transaction=True):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        pass
+
+    def execute(self):
+        pass
 
 
 @pytest.fixture
@@ -171,27 +206,30 @@ def test_pc_qr_creates_pending_state(bridge):
     payload = response.json()["data"]
     assert len(payload["state"]) == 32
     assert payload["qr_image"].startswith("data:image/png;base64,")
-    assert bridge.get(f"wechat:mini:pc:state:{payload['state']}") == "pending"
+    assert len(payload["verifier"]) == 32
+    assert payload["verifier"] != payload["state"]
+    pending = bridge.get(f"wechat:mini:pc:state:{payload['state']}")
+    assert pending.startswith("pending:")
+    assert payload["verifier"] not in pending
 
 
-def test_pc_bridge_transitions_and_exchange_is_one_time(bridge, monkeypatch):
+def test_pc_bridge_transitions_and_exchange_is_one_time(bridge, db, monkeypatch):
     from app.routers import auth as auth_router
+    from app.services import wechat_miniprogram
 
-    fake_user = SimpleNamespace(
-        id=100001,
-        username="bridge-user",
-        email=None,
-        phone=None,
-        avatar=None,
-        is_admin=0,
-        is_active=1,
-    )
+    session, created_ids = db
+    user = User(username=_new_username("bridge"), wechat_openid="bridge-openid")
+    session.add(user)
+    session.commit()
+    created_ids.append(user.id)
+    monkeypatch.setitem(fastapi_app.dependency_overrides, auth_router.get_db, lambda: session)
 
-    async def fake_login(db, code):
-        assert code == "temporary-code"
-        return fake_user, False, "bridge-jwt"
+    async def fake_identity(code):
+        assert code in ("phone-code", "temporary-code")
+        return {"openid": "bridge-openid", "unionid": None}
 
-    monkeypatch.setattr(auth_router, "login_with_wechat_code", fake_login, raising=False)
+    monkeypatch.setattr(wechat_miniprogram, "wechat_code_to_session", fake_identity)
+    mini = client.post("/api/auth/wechat-login", json={"code": "phone-code"}).json()["data"]
     qr_payload = client.get("/api/auth/wechat/mini/qr").json()["data"]
     state = qr_payload["state"]
 
@@ -207,11 +245,16 @@ def test_pc_bridge_transitions_and_exchange_is_one_time(bridge, monkeypatch):
     ready = client.get(f"/api/auth/wechat/mini/status?state={state}")
     assert ready.json()["data"] == {"status": "ready"}
 
-    exchange = client.post("/api/auth/wechat/mini/exchange", json={"state": state})
-    assert exchange.json()["data"]["token"] == "bridge-jwt"
-    assert exchange.json()["data"]["user"]["id"] == fake_user.id
+    tampered = client.post("/api/auth/wechat/mini/exchange", json={"state": state, "verifier": state})
+    assert tampered.json()["data"] is None
 
-    second = client.post("/api/auth/wechat/mini/exchange", json={"state": state})
+    credentials = {"state": state, "verifier": qr_payload["verifier"]}
+    exchange = client.post("/api/auth/wechat/mini/exchange", json=credentials)
+    assert exchange.json()["data"]["token"]
+    assert exchange.json()["data"]["user"]["id"] == mini["user"]["id"] == user.id
+    assert exchange.json()["data"]["is_new"] is False
+
+    second = client.post("/api/auth/wechat/mini/exchange", json=credentials)
     assert second.json()["code"] != 0
 
 
@@ -226,3 +269,33 @@ def test_pc_bridge_rejects_consumed_state(bridge):
     )
 
     assert response.json()["code"] != 0
+
+
+@pytest.mark.parametrize("already_linked", [False, True])
+def test_link_wechat_respects_account_ownership(db, monkeypatch, already_linked):
+    from app.routers import auth as auth_router
+
+    session, created_ids = db
+    user = User(username=_new_username("account"))
+    other = User(username=_new_username("other"), wechat_openid="link-openid" if already_linked else None)
+    session.add_all([user, other])
+    session.commit()
+    created_ids.extend([user.id, other.id])
+    monkeypatch.setitem(fastapi_app.dependency_overrides, auth_router.get_db, lambda: session)
+    monkeypatch.setitem(fastapi_app.dependency_overrides, auth_router.get_current_user, lambda: user)
+
+    async def fake_identity(code):
+        assert code == "link-code"
+        return {"openid": "link-openid", "unionid": None}
+
+    monkeypatch.setattr(auth_router, "wechat_code_to_session", fake_identity)
+    result = client.post("/api/auth/wechat/link", json={"code": "link-code"}).json()
+    session.refresh(user)
+    session.refresh(other)
+    if already_linked:
+        assert result["code"] != 0
+        assert user.wechat_openid is None and other.wechat_openid == "link-openid"
+    else:
+        assert result["data"]["wechat_linked"] is True
+        assert result["data"]["id"] == user.id
+        assert user.wechat_openid == "link-openid" and other.wechat_openid is None

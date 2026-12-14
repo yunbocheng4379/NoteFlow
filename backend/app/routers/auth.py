@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import uuid
 import os
 import re
@@ -11,7 +12,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, field_validator, model_validator
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -32,6 +33,7 @@ from app.services.sms_service import send_verification_sms
 from app.services.wechat_miniprogram import (
     WechatMiniProgramError,
     login_with_wechat_code,
+    wechat_code_to_session,
 )
 from app.utils.mailer import send_verification_code_email
 from app.utils.response import ResponseWrapper as R
@@ -198,6 +200,7 @@ def _user_payload(user: User) -> dict:
         "phone": user.phone,
         "avatar": user.avatar,
         "is_admin": int(user.is_admin or 0),
+        "wechat_linked": bool(user.wechat_openid),
     }
 
 
@@ -573,6 +576,40 @@ async def wechat_login(body: WechatLoginRequest, db: Session = Depends(get_db)):
     return R.success({"token": token, "user": _user_payload(user), "is_new": is_new})
 
 
+@router.post("/wechat/link")
+async def link_wechat(
+    body: WechatLoginRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Attach a verified mini-program identity to the signed-in account."""
+    try:
+        identity = await wechat_code_to_session(body.code)
+        user = db.execute(
+            select(User).where(User.id == current_user.id).with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one()
+        openid, unionid = identity["openid"], identity.get("unionid")
+        identities = [User.wechat_openid == openid]
+        if unionid:
+            identities.append(User.wechat_unionid == unionid)
+        other_account = db.query(User.id).filter(User.id != user.id, or_(*identities)).first()
+        if (other_account or user.wechat_openid not in (None, openid)
+                or (unionid and user.wechat_unionid not in (None, unionid))):
+            raise WechatMiniProgramError("该微信已绑定账号或与当前账号冲突，请使用原账号登录")
+        user.wechat_openid = openid
+        if unionid:
+            user.wechat_unionid = unionid
+        db.commit()
+        return R.success(_user_payload(user))
+    except WechatMiniProgramError as exc:
+        db.rollback()
+        return R.error(code=StatusCode.CODE_INVALID, msg=str(exc))
+    except IntegrityError:
+        db.rollback()
+        return R.error(code=StatusCode.CODE_INVALID, msg="该微信已绑定其他账号")
+
+
 # ─────────────────────────────────────────────────────────────
 # 微信小程序扫码桥接登录 (PC 端)
 # ─────────────────────────────────────────────────────────────
@@ -584,6 +621,7 @@ class WechatMiniQrCompleteRequest(BaseModel):
 
 class WechatMiniExchangeRequest(BaseModel):
     state: str
+    verifier: str
 
 
 _WECHAT_MINI_PC_STATE_TTL = max(60, int(os.getenv("WECHAT_MP_QR_TTL", "180")))
@@ -599,8 +637,21 @@ def _wechat_mini_pc_state_key(state: str) -> str:
     return f"wechat:mini:pc:state:{state}"
 
 
-def _wechat_mini_pc_ticket_key(state: str) -> str:
-    return f"wechat:mini:pc:ticket:{state}"
+def _wechat_mini_pc_ticket_key(state: str, verifier_hash: str) -> str:
+    return f"wechat:mini:pc:ticket:{state}:{verifier_hash}"
+
+
+def _wechat_pc_verifier_hash(verifier: str) -> str:
+    return hashlib.sha256(verifier.encode("ascii")).hexdigest()
+
+
+# Keep "processing" visible during the network call, and allow only one scanner to claim it.
+_WECHAT_PC_CLAIM_SCRIPT = """
+local state = redis.call('GET', KEYS[1])
+if not state or string.sub(state, 1, 8) ~= 'pending:' then return false end
+redis.call('SET', KEYS[1], 'processing', 'KEEPTTL')
+return string.sub(state, 9)
+"""
 
 
 def _valid_wechat_mini_state(state: str) -> bool:
@@ -657,9 +708,10 @@ async def _wechat_mini_qr_bytes(state: str) -> bytes:
             content_type = response.headers.get("content-type", "")
             if "application/json" in content_type:
                 payload = response.json()
-                raise WechatMiniProgramError(
-                    payload.get("errmsg") or "微信二维码生成失败"
-                )
+                message = payload.get("errmsg") or ""
+                if payload.get("errcode") == 41030 or "invalid page" in message.lower():
+                    raise WechatMiniProgramError("小程序已发布版本中找不到扫码登录页，请联系管理员")
+                raise WechatMiniProgramError("微信二维码生成失败，请稍后重试")
             if not response.content:
                 raise WechatMiniProgramError("微信二维码生成失败")
             return response.content
@@ -675,11 +727,12 @@ async def _wechat_mini_qr_bytes(state: str) -> bytes:
 async def wechat_mini_pc_qr():
     # getwxacodeunlimit 的 scene 最长 32 个字符；24 字节随机值编码后正好 32 字符。
     state = secrets.token_urlsafe(24)
+    verifier = secrets.token_urlsafe(24)
     try:
         qr_bytes = await _wechat_mini_qr_bytes(state)
         get_redis().set(
             _wechat_mini_pc_state_key(state),
-            "pending",
+            "pending:" + _wechat_pc_verifier_hash(verifier),
             ex=_WECHAT_MINI_PC_STATE_TTL,
         )
     except WechatMiniProgramError as exc:
@@ -688,11 +741,14 @@ async def wechat_mini_pc_qr():
         return R.error(code=StatusCode.SEND_CODE_FAILED, msg="微信二维码生成失败，请稍后重试")
 
     qr_image = "data:image/png;base64," + base64.b64encode(qr_bytes).decode("ascii")
-    return R.success({
+    response = R.success({
         "qr_image": qr_image,
         "state": state,
+        "verifier": verifier,
         "expires_in": _WECHAT_MINI_PC_STATE_TTL,
     })
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.post("/wechat/mini/complete")
@@ -705,7 +761,8 @@ async def wechat_mini_pc_complete(
 
     r = get_redis()
     state_key = _wechat_mini_pc_state_key(body.state)
-    if r.delete(state_key) != 1:
+    verifier_hash = r.eval(_WECHAT_PC_CLAIM_SCRIPT, 1, state_key)
+    if not verifier_hash:
         return R.error(code=StatusCode.CODE_INVALID, msg="登录二维码已失效，请重新扫码")
 
     try:
@@ -715,11 +772,10 @@ async def wechat_mini_pc_complete(
             "user": _user_payload(user),
             "is_new": is_new,
         }, ensure_ascii=False)
-        r.set(
-            _wechat_mini_pc_ticket_key(body.state),
-            payload,
-            ex=_WECHAT_MINI_PC_TICKET_TTL,
-        )
+        with r.pipeline(transaction=True) as pipe:
+            pipe.set(_wechat_mini_pc_ticket_key(body.state, verifier_hash), payload, ex=_WECHAT_MINI_PC_TICKET_TTL)
+            pipe.set(state_key, "ready", ex=_WECHAT_MINI_PC_TICKET_TTL)
+            pipe.execute()
     except WechatMiniProgramError as exc:
         r.set(state_key, "failed", ex=10)
         return R.error(code=StatusCode.CODE_INVALID, msg=str(exc))
@@ -737,10 +793,10 @@ def wechat_mini_pc_status(state: str = ""):
         return R.success({"status": "expired"})
 
     r = get_redis()
-    if r.get(_wechat_mini_pc_ticket_key(state)) is not None:
-        return R.success({"status": "ready"})
     current = r.get(_wechat_mini_pc_state_key(state))
-    if current == "pending":
+    if current == "ready":
+        return R.success({"status": "ready"})
+    if current and (current.startswith("pending:") or current == "processing"):
         return R.success({"status": "pending"})
     if current == "failed":
         return R.success({"status": "failed"})
@@ -749,12 +805,15 @@ def wechat_mini_pc_status(state: str = ""):
 
 @router.post("/wechat/mini/exchange")
 def wechat_mini_pc_exchange(body: WechatMiniExchangeRequest):
-    if not _valid_wechat_mini_state(body.state):
+    if not _valid_wechat_mini_state(body.state) or not _valid_wechat_mini_state(body.verifier):
         return R.error(code=StatusCode.CODE_INVALID, msg="登录二维码已失效，请重新扫码")
 
-    raw = get_redis().getdel(_wechat_mini_pc_ticket_key(body.state))
+    r = get_redis()
+    ticket_key = _wechat_mini_pc_ticket_key(body.state, _wechat_pc_verifier_hash(body.verifier))
+    raw = r.getdel(ticket_key)
     if raw is None:
         return R.error(code=StatusCode.CODE_INVALID, msg="登录链接已失效，请重新扫码")
+    r.delete(_wechat_mini_pc_state_key(body.state))
     try:
         data = json.loads(raw)
     except (TypeError, json.JSONDecodeError):

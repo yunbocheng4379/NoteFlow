@@ -34,7 +34,7 @@ export default function WechatLoginDialog({ open, onClose }: Props) {
   const setAuth = useUserStore((s) => s.setAuth)
   const loadHistory = useTaskStore((s) => s.loadHistory)
   const [qrImage, setQrImage] = useState('')
-  const [state, setState] = useState('')
+  const [challenge, setChallenge] = useState<{ state: string; verifier: string } | null>(null)
   const [expired, setExpired] = useState(false)
   const [loading, setLoading] = useState(false)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -58,12 +58,12 @@ export default function WechatLoginDialog({ open, onClose }: Props) {
     setExpired(false)
     setLoading(false)
     setQrImage('')
-    setState('')
+    setChallenge(null)
 
     try {
       const result = await authApi.wechatMiniQr()
       setQrImage(result.qr_image)
-      setState(result.state)
+      setChallenge({ state: result.state, verifier: result.verifier })
       expiryRef.current = setTimeout(() => {
         cleanup()
         setExpired(true)
@@ -75,13 +75,13 @@ export default function WechatLoginDialog({ open, onClose }: Props) {
   }, [cleanup, onClose])
 
   const handleExchange = useCallback(
-    async (currentState: string) => {
+    async (currentState: string, verifier: string) => {
       if (exchangeStartedRef.current) return
       exchangeStartedRef.current = true
       cleanup()
       setLoading(true)
       try {
-        const result = await authApi.wechatMiniExchange(currentState)
+        const result = await authApi.wechatMiniExchange(currentState, verifier)
         trackFeatureResult('auth_login', true, { method: 'wechat_mini' })
         setAuth(result.token, result.user)
         rehydrateTaskStore()
@@ -114,15 +114,16 @@ export default function WechatLoginDialog({ open, onClose }: Props) {
   }, [cleanup, loadQr, open])
 
   useEffect(() => {
-    if (!open || !state || expired || loading) return
+    if (!open || !challenge || expired || loading) return
 
+    const { state, verifier } = challenge
     let disposed = false
     const poll = async () => {
       try {
         const result = await authApi.wechatMiniStatus(state)
         if (disposed) return
         if (result.status === 'ready') {
-          await handleExchange(state)
+          await handleExchange(state, verifier)
         } else if (result.status === 'expired' || result.status === 'failed') {
           cleanup()
           setExpired(true)
@@ -141,7 +142,7 @@ export default function WechatLoginDialog({ open, onClose }: Props) {
         pollRef.current = null
       }
     }
-  }, [cleanup, expired, handleExchange, loading, open, state])
+  }, [cleanup, expired, handleExchange, loading, open, challenge])
 
   return (
     <Dialog open={open} onOpenChange={(value) => (!value ? onClose() : null)}>

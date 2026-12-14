@@ -1,0 +1,13 @@
+.account-page { padding: 38rpx; }
+.heading { display: block; font-family: 'Songti SC', serif; font-size: 48rpx; font-weight: 600; }
+.description { display: block; margin-top: 9rpx; color: #73786E; font-size: 23rpx; }
+.account-card { margin-top: 25rpx; padding: 26rpx; border: 1rpx solid #E6E3D9; border-radius: 22rpx; background: #FFFEFA; }
+.label { font-weight: 600; font-size: 27rpx; }
+.field { width: 100%; height: 80rpx; margin-top: 15rpx; padding: 0 18rpx; background: #F5F3EC; border-radius: 12rpx; }
+.code-row, .wechat-row { display: flex; gap: 16rpx; align-items: center; justify-content: space-between; }
+.code-row { margin-top: 15rpx; }
+.code-row .field { flex: 1; min-width: 0; margin-top: 0; }
+button.primary { margin-top: 24rpx; color: white; background: #343C33; border-radius: 14rpx; font-size: 26rpx; }
+button.secondary { margin: 0; flex-shrink: 0; background: #EEEEE6; color: #505D48; font-size: 23rpx; }
+button.next { margin-top: 23rpx; }
+.error { display: block; margin: 16rpx 0; color: #A65347; font-size: 23rpx; }

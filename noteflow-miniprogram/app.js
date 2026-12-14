@@ -43,8 +43,7 @@ App({
       this.globalData.userInfo = user;
       this.globalData.isLoggedIn = true;
     } catch (err) {
-      // Token expired or invalid, clear it
-      clearSession();
+      if (err.code === 401) clearSession();
     }
   },
 

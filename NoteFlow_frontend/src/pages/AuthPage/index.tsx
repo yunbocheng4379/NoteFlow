@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -154,6 +154,7 @@ export default function AuthPage() {
   const [countdown, setCountdown] = useState(0)
   const [showForgotPassword, setShowForgotPassword] = useState(false)
   const [showWechatLogin, setShowWechatLogin] = useState(false)
+  const closeWechatLogin = useCallback(() => setShowWechatLogin(false), [])
   const [passwordFocused, setPasswordFocused] = useState(false)
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -803,7 +804,7 @@ export default function AuthPage() {
       </div>
 
       <ForgotPasswordDialog open={showForgotPassword} onClose={() => setShowForgotPassword(false)} />
-      <WechatLoginDialog open={showWechatLogin} onClose={() => setShowWechatLogin(false)} />
+      <WechatLoginDialog open={showWechatLogin} onClose={closeWechatLogin} />
     </div>
   )
 }

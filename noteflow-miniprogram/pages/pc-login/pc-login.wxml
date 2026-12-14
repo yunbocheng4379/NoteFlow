@@ -1,6 +1,6 @@
 <view class="pc-login-page">
   <view class="pc-login-card">
-    <view class="brand-mark">N</view>
+    <image class="pc-brand" src="/images/icons/pc-brand.png" mode="aspectFit" />
     <text class="brand-name">NoteFlow</text>
     <text class="page-title">确认登录 PC 端</text>
 

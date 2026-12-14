@@ -5,7 +5,9 @@
     "pages/profile/profile",
     "pages/note-detail/note-detail",
     "pages/login/login",
-    "pages/pc-login/pc-login"
+    "pages/pc-login/pc-login",
+    "pages/account/account",
+    "pages/tools/tools"
   ],
   "subpackages": [
     {
@@ -51,26 +53,30 @@
   "preloadRule": {
     "pages/profile/profile": {
       "network": "all",
-      "packages": ["billing"]
+      "packages": [
+        "billing"
+      ]
     },
     "pages/note-detail/note-detail": {
       "network": "wifi",
-      "packages": ["flashcards"]
+      "packages": [
+        "flashcards"
+      ]
     }
   },
   "window": {
     "navigationBarTitleText": "NoteFlow",
-    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarBackgroundColor": "#F7F5F0",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F7F8F6",
+    "backgroundColor": "#F7F5F0",
     "backgroundTextStyle": "light",
     "enablePullDownRefresh": false,
     "onReachBottomDistance": 50
   },
   "tabBar": {
-    "color": "#93A19D",
-    "selectedColor": "#167A6E",
-    "backgroundColor": "#ffffff",
+    "color": "#9B9E97",
+    "selectedColor": "#292D2A",
+    "backgroundColor": "#FFFFFF",
     "borderStyle": "white",
     "list": [
       {
@@ -84,6 +90,12 @@
         "text": "笔记",
         "iconPath": "images/tab/note.png",
         "selectedIconPath": "images/tab/note-active.png"
+      },
+      {
+        "pagePath": "pages/tools/tools",
+        "text": "工具",
+        "iconPath": "images/tab/tools.png",
+        "selectedIconPath": "images/tab/tools-active.png"
       },
       {
         "pagePath": "pages/profile/profile",

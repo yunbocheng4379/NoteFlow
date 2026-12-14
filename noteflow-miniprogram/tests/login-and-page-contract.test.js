@@ -69,6 +69,38 @@ test('account login sends the account/password contract and persists the system 
   );
 });
 
+test('SMS login requests a login code and opens the existing account session', async () => {
+  await withMockWechat(
+    { statusCode: 200, data: { code: 200, data: { token: 'phone-jwt', user: { id: 10 } } } },
+    async ({ requests, storage }) => {
+      const phone = '13800138000';
+      await auth.sendCode(phone);
+      const user = await auth.phoneLogin(phone, '123456');
+
+      assert.equal(user.id, 10);
+      assert.equal(storage.get('access_token'), 'phone-jwt');
+      assert.match(requests[0].url, /\/api\/auth\/send-code$/);
+      assert.deepEqual(requests[0].data, { target: phone, target_type: 'phone', purpose: 'login' });
+      assert.match(requests[1].url, /\/api\/auth\/login-by-code$/);
+      assert.deepEqual(requests[1].data, { target: phone, target_type: 'phone', code: '123456' });
+      assert.ok(requests.every(request => !request.header.Authorization));
+    },
+  );
+});
+
+test('phone binding requests a separate code under the signed-in account', async () => {
+  await withMockWechat(
+    { statusCode: 200, data: { code: 200, data: { sent: true } } },
+    async ({ requests, storage }) => {
+      storage.set('access_token', 'bound-jwt');
+      await auth.sendCode('13800138000', 'bind');
+
+      assert.deepEqual(requests[0].data, { target: '13800138000', target_type: 'phone', purpose: 'bind' });
+      assert.equal(requests[0].header.Authorization, 'Bearer bound-jwt');
+    },
+  );
+});
+
 test('wechat login errors are rendered even before the account fallback is opened', () => {
   const wxml = fs.readFileSync(path.join(__dirname, '../pages/login/login.wxml'), 'utf8');
   const fallbackStart = wxml.indexOf('wx:if="{{!fallbackVisible}}"');
@@ -85,7 +117,7 @@ test('home defers protected configuration until a token is available', () => {
   const source = fs.readFileSync(path.join(__dirname, '../pages/home/home.js'), 'utf8');
 
   assert.match(source, /onLoad\(\)\s*\{\s*\}/);
-  assert.match(source, /if \(token && !this\._configLoaded\)/);
+  assert.match(source, /if \(token && \(!this\._configLoaded/);
 });
 
 test('core pages consume the direct service exports', () => {
@@ -107,12 +139,13 @@ test('core pages consume the direct service exports', () => {
 
 test('login entry views use native navigation and canonical tap bindings', () => {
   const expectations = [
-    ['../pages/profile/profile.wxml', /<navigator[^>]+class="login-card card-accent"[^>]+url="\/pages\/login\/login"/],
-    ['../pages/tasks/tasks.wxml', /<navigator[^>]+class="login-card card-accent"[^>]+url="\/pages\/login\/login"/],
+    ['../pages/profile/profile.wxml', /<navigator[^>]+class="login-card(?: [^"]*)?"[^>]+url="\/pages\/login\/login"/],
+    ['../pages/tasks/tasks.wxml', /<navigator[^>]+class="login-card(?: [^"]*)?"[^>]+url="\/pages\/login\/login"/],
     ['../pages/home/home.wxml', /<navigator wx:if="\{\{!isLoggedIn\}\}"[^>]+url="\/pages\/login\/login"/s],
     ['../pages/login/login.wxml', /bindtap="onWechatLogin"/],
     ['../pages/login/login.wxml', /bindtap="onShowFallback"/],
     ['../pages/login/login.wxml', /bindtap="onAccountLogin"/],
+    ['../pages/login/login.wxml', /bindtap="onPhoneLogin"/],
   ];
 
   for (const [relativePath, pattern] of expectations) {

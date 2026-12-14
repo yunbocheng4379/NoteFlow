@@ -3,7 +3,7 @@
  *
  * Features:
  *   - Automatic Bearer token injection
- *   - 401 auto-retry with token refresh
+ *   - Clear expired sessions on HTTP 401
  *   - Unified error handling with toast
  *   - Request deduplication for concurrent calls
  */
@@ -50,7 +50,8 @@ function request(options = {}) {
 
   if (dedupKey) {
     _pendingRequests[dedupKey] = p;
-    p.finally(() => { delete _pendingRequests[dedupKey]; });
+    const clearPending = () => { delete _pendingRequests[dedupKey]; };
+    p.then(clearPending, clearPending);
   }
 
   return p;
@@ -88,7 +89,8 @@ function _executeRequest({ url, method, data, header, timeout, suppressToast, no
             reject(error);
           }
         } else {
-          const msg = `请求异常 (${res.statusCode})`;
+          const detail = res.data?.detail;
+          const msg = res.data?.msg || (typeof detail === 'string' ? detail : `请求异常 (${res.statusCode})`);
           if (!suppressToast) {
             wx.showToast({ title: msg, icon: 'none', duration: 2500 });
           }
@@ -96,12 +98,21 @@ function _executeRequest({ url, method, data, header, timeout, suppressToast, no
         }
       },
       fail: (err) => {
-        if (!suppressToast) {
-          const msg = err.errMsg.includes('timeout') ? '请求超时' :
-                     err.errMsg.includes('fail') ? '网络异常' : '请求失败';
-          wx.showToast({ title: msg, icon: 'none', duration: 2500 });
+        const detail = err || {};
+        const reason = String(detail.errMsg || '');
+        const localBackend = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/i.test(fullUrl);
+        let message = '网络连接失败，请检查网络后重试';
+        if (/timeout/i.test(reason)) {
+          message = '请求超时，请稍后重试';
+        } else if (/url not in domain list|domain.*not.*allow|域名.*不.*合法/i.test(reason)) {
+          message = '请求地址未通过域名校验，请检查小程序网络配置';
+        } else if (localBackend) {
+          message = '无法连接本地服务，请先启动 NoteFlow 后端再重试';
+        } else if (/ssl|certificate|cert_/i.test(reason)) {
+          message = '安全连接失败，请检查服务端 HTTPS 配置';
         }
-        reject({ code: -1, message: '网络异常', detail: err });
+        if (!suppressToast) wx.showToast({ title: message, icon: 'none', duration: 2500 });
+        reject({ code: -1, message, detail });
       },
     });
   });

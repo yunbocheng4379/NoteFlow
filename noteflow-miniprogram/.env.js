@@ -1,8 +1,14 @@
 // NoteFlow Mini Program - Environment Configuration
 //
-// WeChat DevTools can access the backend running on this machine when
-// "不校验合法域名" is enabled. Change API_ENV to "production" before release.
-const API_ENV = 'local';
+// The simulator uses the local backend. Phones and released builds share the PC backend.
+function isLocalSimulator() {
+  if (typeof wx === 'undefined') return false;
+  const device = wx.getDeviceInfo?.() || wx.getSystemInfoSync?.() || {};
+  const version = wx.getAccountInfoSync?.().miniProgram?.envVersion;
+  return device.platform === 'devtools' && version !== 'release' && version !== 'trial';
+}
+
+const API_ENV = isLocalSimulator() ? 'local' : 'production';
 const API_BASES = {
   local: 'http://127.0.0.1:8483',
   production: 'https://www.noteflow.vip',
@@ -18,8 +24,8 @@ const ENV = {
   // Task polling interval in milliseconds
   POLLING_INTERVAL: 3000,
 
-  // Max polling attempts (30 * 3s = 90s max wait)
-  MAX_POLLING_ATTEMPTS: 30,
+  // Allow long videos to finish (up to 30 minutes, excluding request time).
+  MAX_POLLING_ATTEMPTS: 600,
 
   // Image proxy endpoint
   IMAGE_PROXY_PATH: '/api/image_proxy',
