@@ -144,3 +144,25 @@ test('generation routes a server catalogue model without a provider configuratio
   assert.equal(payload.provider_id, 'provider-a');
   assert.equal('api_key' in payload, false);
 });
+
+
+test('video preview sends the URL and platform the backend expects', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const filename = path.join(__dirname, '../services/note.js');
+  const calls = [];
+  const modules = {
+    '../utils/request': { request: async options => { calls.push(options); return {}; } },
+    '../utils/contracts': require('../utils/contracts'),
+    '../utils/platform-detector': require('../utils/platform-detector'),
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
+    module, require: name => modules[name],
+  }, { filename });
+  const url = 'https://www.bilibili.com/video/BV1z9t86dEc2/';
+  await module.exports.getVideoInfo(url);
+  assert.equal(calls[0].url, '/api/video_info');
+  assert.deepEqual({ ...calls[0].data }, { video_url: url, platform: 'bilibili' });
+});

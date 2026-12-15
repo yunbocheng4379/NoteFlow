@@ -4,6 +4,7 @@
 
 const { request } = require('../utils/request');
 const { buildGeneratePayload, normalizeTask } = require('../utils/contracts');
+const { parseUrl } = require('../utils/platform-detector');
 
 function generateNote(form) {
   return request({
@@ -124,7 +125,7 @@ module.exports = {
   getVideoInfo: (url) => request({
     url: '/api/video_info',
     method: 'POST',
-    data: { url },
+    data: { video_url: url, platform: parseUrl(url) },
     suppressToast: true,
   }),
 
