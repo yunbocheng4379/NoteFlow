@@ -1,9 +1,5 @@
 Component({
   properties: {
-    providers: {
-      type: Array,
-      value: [],
-    },
     models: {
       type: Array,
       value: [],
@@ -11,10 +7,6 @@ Component({
     styles: {
       type: Array,
       value: [],
-    },
-    selectedProvider: {
-      type: Object,
-      value: null,
     },
     selectedModel: {
       type: Object,
@@ -55,11 +47,6 @@ Component({
     switchTab(e) {
       const { tab } = e.currentTarget.dataset;
       this.setData({ activeTab: tab });
-    },
-
-    onSelectProvider(e) {
-      const { item } = e.currentTarget.dataset;
-      this.triggerEvent('selectProvider', { provider: item });
     },
 
     onSelectModel(e) {

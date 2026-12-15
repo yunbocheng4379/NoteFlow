@@ -7,7 +7,7 @@ Page({
   data: {
     noteId: '', note: null, loading: true, loadError: '', mdNodes: [], activeTab: 'note',
     chatMessages: [], chatInput: '', chatSending: false, chatLoading: false, chatError: '', chatIndexed: false,
-    chatProvider: null, chatModel: null,
+    chatModel: null,
   },
 
   onLoad(options) {
@@ -31,10 +31,8 @@ Page({
 
   async loadChatConfig() {
     try {
-      const providers = await modelApi.getProviders();
-      const chatProvider = providers?.[0] || null;
-      const models = chatProvider ? await modelApi.getModels(chatProvider.id) : [];
-      this.setData({ chatProvider, chatModel: models?.[0] || null });
+      const models = await modelApi.getAvailableModels();
+      this.setData({ chatModel: models[0] || null });
     } catch { /* Q&A can show a clear model error when first used. */ }
   },
 
@@ -57,7 +55,7 @@ Page({
   async onSendMessage() {
     const question = this.data.chatInput.trim();
     if (!question || this.data.chatSending) return;
-    if (!this.data.chatProvider || !this.data.chatModel) {
+    if (!this.data.chatModel) {
       this.setData({ chatError: '暂无可用问答模型，请稍后重试' });
       return;
     }
@@ -66,7 +64,7 @@ Page({
     this.setData({ chatMessages: history, chatInput: '', chatSending: true, chatLoading: true, chatError: '' });
     try {
       await this.ensureChatIndex();
-      const response = await chatApi.ask({ taskId: this.data.noteId, question, history, providerId: this.data.chatProvider.id, modelName: this.data.chatModel.name });
+      const response = await chatApi.ask({ taskId: this.data.noteId, question, history, providerId: this.data.chatModel.provider_id, modelName: this.data.chatModel.name });
       const answer = response?.answer || response?.content || '暂时没有找到答案。';
       this.setData({ chatMessages: [...history, { role: 'assistant', content: answer, timestamp: new Date().toISOString() }], chatSending: false, chatLoading: false });
     } catch (error) {

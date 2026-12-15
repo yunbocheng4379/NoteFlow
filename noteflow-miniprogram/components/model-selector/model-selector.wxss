@@ -95,18 +95,10 @@
   min-height: 400rpx;
 }
 
-/* Provider groups */
-.provider-group {
-  margin-bottom: 32rpx;
-}
-
-.provider-name {
-  font-size: 24rpx;
-  color: #93A19D;
-  text-transform: uppercase;
-  letter-spacing: 2rpx;
-  margin-bottom: 12rpx;
+.model-empty {
   display: block;
+  color: #697064;
+  font-size: 24rpx;
 }
 
 .model-item {

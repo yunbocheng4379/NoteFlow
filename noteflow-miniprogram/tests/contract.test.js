@@ -40,7 +40,7 @@ test('builds VideoRequest field names', () => {
   }), {
     video_url: 'https://www.bilibili.com/video/BV1xx',
     platform: 'bilibili',
-    quality: 'best',
+    quality: 'fast',
     screenshot: false,
     link: false,
     model_name: 'model-a',
@@ -135,4 +135,12 @@ test('markdown parser emits the node shapes used by the reader', () => {
   assert.equal(nodes.find((node) => node.type === 'p').content[0].content, '一段文字');
   assert.deepEqual(nodes.find((node) => node.type === 'ul').items[0][0].content, '要点');
   assert.equal(nodes.find((node) => node.type === 'code').content, 'const a = 1;');
+});
+
+
+test('generation routes a server catalogue model without a provider configuration', () => {
+  const payload = buildGeneratePayload({ model: { id: 1, name: 'model-a', provider_id: 'provider-a' } });
+  assert.equal(payload.model_name, 'model-a');
+  assert.equal(payload.provider_id, 'provider-a');
+  assert.equal('api_key' in payload, false);
 });

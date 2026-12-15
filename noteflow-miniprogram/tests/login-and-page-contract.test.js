@@ -142,7 +142,7 @@ test('home defers protected configuration until a token is available', () => {
   const source = fs.readFileSync(path.join(__dirname, '../pages/home/home.js'), 'utf8');
 
   assert.match(source, /onLoad\(\)\s*\{\s*\}/);
-  assert.match(source, /if \(token && \(!this\._configLoaded/);
+  assert.match(source, /if \(token\) this\.loadConfig\(\)/);
 });
 
 test('core pages consume the direct service exports', () => {

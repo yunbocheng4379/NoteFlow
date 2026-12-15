@@ -1,35 +1,20 @@
 /**
- * NoteFlow Mini Program - Model & Provider API Service
+ * NoteFlow Mini Program - Model API Service
  */
 
 const { request } = require('../utils/request');
 
-function normalizeModels(models, providerId) {
-  return (Array.isArray(models) ? models : []).map(model => ({
-    ...model,
-    name: model.model_name || model.name || '',
-    provider_id: model.provider_id || providerId,
-  }));
-}
-
 const modelApi = {
-  getAvailableModels: async () => normalizeModels(await request({
-    url: '/api/model_list',
-    suppressToast: true,
-  })),
-  /** Get all LLM providers */
-  getProviders: () => request({
-    url: '/api/get_all_providers',
-    suppressToast: true,
-  }),
-
-  /** Get models for a specific provider */
-  getModels: async (providerId) => {
-    const models = await request({
-      url: `/api/model_enable/${providerId}`,
-      suppressToast: true,
-    });
-    return normalizeModels(models, providerId);
+  async getAvailableModels() {
+    const catalog = await request({ url: '/api/model_list', suppressToast: true });
+    if (!Array.isArray(catalog)) return [];
+    return catalog
+      .map(model => ({
+        id: model?.id,
+        provider_id: model?.provider_id,
+        name: model?.model_name || model?.name || '',
+      }))
+      .filter(model => model.id != null && model.provider_id && model.name);
   },
 
   /** Get available note styles */

@@ -1,21 +1,18 @@
 <view class="tools-page">
   <text class="tools-title">工具</text>
   <navigator wx:if="{{!signedIn}}" class="tools-card tools-row" url="/pages/login/login">
-    <text>登录后选择默认模型</text><image class="chevron" src="/images/icons/chevron.png" />
+    <text>登录后查看可用模型</text><image class="chevron" src="/images/icons/chevron.png" />
   </navigator>
   <block wx:else>
     <view class="tools-card">
-      <view class="tools-row"><view class="item-label"><image src="/images/icons/spark-accent.png" /><text>默认生成模型</text></view></view>
-      <text class="tools-copy">在首页生成笔记时优先使用此模型。</text>
-      <picker wx:if="{{models.length}}" range="{{modelOptions}}" value="{{selectedIndex}}" bindchange="onSelectModel"><view class="model-picker"><text>{{modelOptions[selectedIndex]}}</text><image class="chevron" src="/images/icons/chevron.png" /></view></picker>
+      <view class="tools-row"><view class="item-label"><image src="/images/icons/spark-accent.png" /><text>可用模型</text></view></view>
+      <text class="tools-copy">生成笔记时可直接选择。</text>
       <view wx:if="{{error}}" class="retry" bindtap="loadTools">{{error}} · 重试</view>
       <text wx:elif="{{loading}}" class="tools-copy">正在读取模型…</text>
-      <text wx:elif="{{!models.length}}" class="tools-copy">当前暂无可用模型。</text>
-    </view>
-    <view class="tools-card">
-      <view class="item-label"><image src="/images/icons/link.png" /><text>模型供应商与 API Key</text></view>
-      <text class="tools-copy">由管理员在电脑端配置。配置完成后，小程序可选择已启用的模型。</text>
-      <button wx:if="{{isAdmin}}" size="mini" class="copy-button" bindtap="onCopySettings">复制电脑端设置地址</button>
+      <view wx:elif="{{modelNames.length}}" class="model-list">
+        <text wx:for="{{modelNames}}" wx:key="*this" class="model-name">{{item}}</text>
+      </view>
+      <text wx:else class="tools-copy">当前暂无可用模型。</text>
     </view>
   </block>
   <navigator class="tools-card tools-row" url="/pages/account/account" wx:if="{{signedIn}}">

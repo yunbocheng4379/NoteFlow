@@ -9,7 +9,7 @@ const app = getApp();
 Page({
   data: {
     videoUrl: '', urlParsed: false, urlLoading: false, urlError: '', videoInfo: null,
-    providers: [], models: [], styles: [], selectedProvider: null, selectedModel: null, selectedStyle: null,
+    models: [], styles: [], selectedModel: null, selectedStyle: null, modelsLoading: false, configError: '',
     modelSelectorVisible: false, recentTasks: [], recentLoading: false, submitting: false,
     pendingTaskId: '', pendingTaskStatus: 'pending', pendingTaskLabel: '排队中', taskProgress: 12,
     credits: 0, isLoggedIn: false,
@@ -20,15 +20,11 @@ Page({
   onShow() {
     const token = wx.getStorageSync('access_token');
     if (this._configToken !== token) {
-      this._configLoaded = false;
+      this.setData({ models: [], selectedModel: null, styles: [], selectedStyle: null, modelsLoading: false, configError: '' });
       this._configToken = token;
     }
     this.setData({ isLoggedIn: Boolean(token || app.globalData.isLoggedIn), credits: app.globalData.credits || 0 });
-    const preferredModel = wx.getStorageSync('preferred_model');
-    if (token && (!this._configLoaded || preferredModel !== this._preferredModel)) {
-      this._preferredModel = preferredModel;
-      this.loadConfig();
-    }
+    if (token) this.loadConfig();
     if (token && this.data.videoUrl && !this.data.urlParsed) this.parseVideoUrl();
     if (token && this.data.pendingTaskId) this.startPolling(this.data.pendingTaskId);
     this.loadRecentTasks();
@@ -46,23 +42,26 @@ Page({
   },
 
   async loadConfig() {
-    if (this._configLoading) return;
-    this._configLoading = true;
+    const token = wx.getStorageSync('access_token');
+    if (!token || this._configLoadingToken === token) return;
+    this._configLoadingToken = token;
+    this.setData({ configError: '', modelsLoading: true });
     try {
-      const [providersResult, stylesResult, availableModels] = await Promise.all([
-        modelApi.getProviders(), modelApi.getNoteStyles(), modelApi.getAvailableModels(),
+      const [models, stylesResult] = await Promise.all([
+        modelApi.getAvailableModels(), modelApi.getNoteStyles().catch(() => []),
       ]);
-      const providers = Array.isArray(providersResult) ? providersResult : [];
+      if (token !== wx.getStorageSync('access_token')) return;
       const styles = Array.isArray(stylesResult) ? stylesResult : [];
-      const preferred = availableModels.find(model => model.id != null && String(model.id) === this._preferredModel);
-      const selectedProvider = providers.find(provider => preferred && String(provider.id) === String(preferred.provider_id)) || providers.find(provider => availableModels.some(model => String(model.provider_id) === String(provider.id))) || null;
-      const models = selectedProvider ? availableModels.filter(model => String(model.provider_id) === String(selectedProvider.id)) : [];
-      this.setData({ providers, models: Array.isArray(models) ? models : [], styles, selectedProvider, selectedModel: models.find(model => model === preferred) || models[0] || null, selectedStyle: styles[0] || null });
-      this._configLoaded = true;
+      const selectedModel = models.find(model => model.id === this.data.selectedModel?.id) || models[0] || null;
+      const selectedStyle = styles.find(style => style.id === this.data.selectedStyle?.id) || styles[0] || null;
+      this.setData({ models, styles, selectedModel, selectedStyle });
     } catch (error) {
-      this.setData({ urlError: error.message || '配置加载失败，请稍后重试' });
+      if (token === wx.getStorageSync('access_token')) {
+        this.setData({ models: [], selectedModel: null, configError: error.message || '模型列表加载失败' });
+      }
     } finally {
-      this._configLoading = false;
+      if (this._configLoadingToken === token) this._configLoadingToken = null;
+      if (token === wx.getStorageSync('access_token')) this.setData({ modelsLoading: false });
     }
   },
 
@@ -114,27 +113,18 @@ Page({
   onOpenModelSelector() { this.setData({ modelSelectorVisible: true }); },
   onCloseModelSelector() { this.setData({ modelSelectorVisible: false }); },
 
-  async onSelectProvider(event) {
-    const provider = event.detail.provider;
-    this.setData({ selectedProvider: provider, models: [], selectedModel: null });
-    try {
-      const models = await modelApi.getModels(provider.id);
-      this.setData({ models: Array.isArray(models) ? models : [], selectedModel: models?.[0] || null });
-    } catch (error) { wx.showToast({ title: error.message || '模型加载失败', icon: 'none' }); }
-  },
-
   onSelectModel(event) { this.setData({ selectedModel: event.detail.model }); },
   onSelectStyle(event) { this.setData({ selectedStyle: event.detail.style }); },
 
   async onSubmit() {
     if (this.data.submitting || this.data.pendingTaskId) return;
     if (!this.data.isLoggedIn) { wx.navigateTo({ url: '/pages/login/login' }); return; }
-    const { videoUrl, videoInfo, selectedProvider, selectedModel, selectedStyle } = this.data;
+    const { videoUrl, videoInfo, selectedModel, selectedStyle } = this.data;
     if (!videoUrl || !videoInfo) { wx.showToast({ title: '先粘贴并识别视频链接', icon: 'none' }); return; }
-    if (!selectedProvider || !selectedModel) { wx.showToast({ title: '请先选择生成模型', icon: 'none' }); return; }
+    if (!selectedModel || this.data.modelsLoading) { wx.showToast({ title: '当前暂无可用模型', icon: 'none' }); return; }
     this.setData({ submitting: true, urlError: '' });
     try {
-      const result = await noteApi.generateNote({ url: videoUrl, platform: videoInfo.platform, provider: selectedProvider, model: selectedModel, style: selectedStyle });
+      const result = await noteApi.generateNote({ url: videoUrl, platform: videoInfo.platform, model: selectedModel, style: selectedStyle });
       const taskId = result?.task_id;
       if (!taskId) throw new Error('任务创建失败，未返回任务 ID');
       const taskStatus = mapTaskStatus('PENDING');

@@ -30,11 +30,11 @@ function buildGeneratePayload(form = {}) {
   return {
     video_url: form.url || form.video_url || '',
     platform: form.platform || '',
-    quality: form.quality || 'best',
+    quality: form.quality || 'fast',
     screenshot: Boolean(form.screenshot),
     link: Boolean(form.link),
     model_name: form.model_name || form.model?.name || '',
-    provider_id: form.provider_id || form.provider?.id || '',
+    provider_id: form.provider_id || form.model?.provider_id || form.provider?.id || '',
     format: Array.isArray(form.format) ? form.format : [],
     style: form.style_value || form.style?.value || form.style?.name || '',
     video_understanding: Boolean(form.video_understanding),
