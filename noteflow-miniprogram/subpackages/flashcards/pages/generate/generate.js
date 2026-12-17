@@ -1,112 +1,47 @@
-/**
- * 生成闪记卡页
- *
- * 从指定笔记生成闪记卡。用户选择笔记 → 选择卡片数量 → 生成 → 预览。
- * 生成后可保存到闪记卡库或开始学习。
- */
-const flashcardService = require('../../../../services/flashcard');
-const noteService = require('../../../../services/note');
+const cards = require('../../services/flashcard');
+const { modelApi } = require('../../../../services/model');
 
 Page({
-  data: {
-    noteId: '',
-    noteTitle: '',
-    count: 10,
-    countOptions: [5, 10, 15, 20],
-    generating: false,
-    cards: [],
-    saved: false,
-  },
+  data: { sets: [], models: [], modelIndex: 0, counts: [5, 10, 15, 20], countIndex: 1, loading: true, generating: false, error: '' },
 
-  onLoad(options) {
-    if (options.id) {
-      this.setData({ noteId: options.id, noteTitle: options.title || '' });
-    }
-  },
+  onLoad({ id }) { this.taskId = id; },
+  onShow() { if (!this.data.generating) this.loadOptions(); },
 
-  /** 选择笔记 */
-  async onSelectNote() {
-    // 跳转到笔记列表选择
-    wx.navigateTo({
-      url: '/pages/tasks/tasks?mode=select',
-      events: {
-        noteSelected: (data) => {
-          this.setData({
-            noteId: data.id,
-            noteTitle: data.title,
-            cards: [],
-            saved: false,
-          });
-        },
-      },
-    });
-  },
-
-  onSelectCount(e) {
-    this.setData({ count: Number(e.currentTarget.dataset.n) });
-  },
-
-  /** 生成闪记卡 */
-  async onGenerate() {
-    if (!this.data.noteId) {
-      wx.showToast({ title: '请先选择笔记', icon: 'none' });
-      return;
-    }
-
-    this.setData({ generating: true, cards: [], saved: false });
-
+  async loadOptions() {
+    this.setData({ loading: true, error: '' });
     try {
-      const result = await flashcardService.generate({
-        note_id: this.data.noteId,
-        count: this.data.count,
+      if (!this.taskId) throw new Error('找不到对应的笔记');
+      const results = await Promise.allSettled([cards.list(this.taskId), modelApi.getAvailableModels()]);
+      const [sets, models] = results;
+      this.setData({
+        sets: sets.value || [], models: models.value || [], modelIndex: 0,
+        error: (sets.reason || models.reason)?.message || '',
       });
+    } catch (error) {
+      this.setData({ error: error.message || '闪记卡加载失败' });
+    } finally {
+      this.setData({ loading: false });
+    }
+  },
 
-      const cards = (result.cards || result.flashcards || []).map((c, i) => ({
-        ...c,
-        index: i + 1,
-        flipped: false,
-      }));
+  onModelChange(event) { this.setData({ modelIndex: Number(event.detail.value) }); },
+  onCountChange(event) { this.setData({ countIndex: Number(event.detail.value) }); },
 
-      this.setData({ cards, generating: false });
-      wx.showToast({ title: `已生成 ${cards.length} 张`, icon: 'success' });
-    } catch (err) {
-      console.error('[FlashcardGenerate] Failed:', err);
-      wx.showToast({ title: '生成失败，请重试', icon: 'none' });
+  async onGenerate() {
+    const { models, modelIndex, counts, countIndex, generating } = this.data;
+    const model = models[modelIndex];
+    if (!this.taskId || !model || generating) return;
+    this.setData({ generating: true, error: '' });
+    try {
+      const { set_id: id } = await cards.generate({
+        task_id: this.taskId, provider_id: model.provider_id, model_name: model.name, card_count: counts[countIndex],
+      });
+      if (!id) throw new Error('没有生成可复习的闪记卡');
+      wx.navigateTo({ url: `/subpackages/flashcards/pages/study/study?id=${id}` });
+    } catch (error) {
+      this.setData({ error: error.message || '生成失败，请重试' });
+    } finally {
       this.setData({ generating: false });
     }
-  },
-
-  /** 翻转卡片 */
-  onFlipCard(e) {
-    const { index } = e.currentTarget.dataset;
-    const key = `cards[${index}].flipped`;
-    this.setData({ [key]: !this.data.cards[index].flipped });
-  },
-
-  /** 保存闪记卡 */
-  async onSave() {
-    try {
-      await flashcardService.saveCards({
-        note_id: this.data.noteId,
-        cards: this.data.cards.map((c) => ({ front: c.front || c.question, back: c.back || c.answer })),
-      });
-      this.setData({ saved: true });
-      wx.showToast({ title: '已保存', icon: 'success' });
-    } catch (err) {
-      wx.showToast({ title: '保存失败', icon: 'none' });
-    }
-  },
-
-  /** 去学习 */
-  onStartStudy() {
-    const ids = this.data.cards.map((c) => c.id).filter(Boolean).join(',');
-    wx.navigateTo({ url: `/subpackages/flashcards/pages/study/study?ids=${ids}` });
-  },
-
-  onShareAppMessage() {
-    return {
-      title: `我用 NoteFlow 把「${this.data.noteTitle}」生成了闪记卡`,
-      path: '/pages/home/home',
-    };
   },
 });

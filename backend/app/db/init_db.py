@@ -53,6 +53,16 @@ def init_db():
     # Base.metadata.create_all 不会给已有表补列；对已经存在的数据库执行轻量级、
     # 幂等的补列，避免模型升级后旧库在查询时出现 Unknown column。
     with engine.begin() as conn:
+        task_columns = {column["name"] for column in inspect(conn).get_columns("video_tasks")}
+        if "generation_request" not in task_columns:
+            conn.execute(text("ALTER TABLE video_tasks ADD COLUMN generation_request JSON NULL"))
+        if "retry_of" not in task_columns:
+            conn.execute(text("ALTER TABLE video_tasks ADD COLUMN retry_of VARCHAR(64) NULL"))
+        task_schema = inspect(conn)
+        indexes = task_schema.get_indexes("video_tasks") + task_schema.get_unique_constraints("video_tasks")
+        if not any(index.get("column_names") == ["retry_of"] and index.get("unique", True) for index in indexes):
+            conn.execute(text("CREATE UNIQUE INDEX uq_video_tasks_retry_of ON video_tasks (retry_of)"))
+
         columns = {column["name"] for column in inspect(conn).get_columns("note_styles")}
         if "is_deleted" not in columns:
             conn.execute(text(

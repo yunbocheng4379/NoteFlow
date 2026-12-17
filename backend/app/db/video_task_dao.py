@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import List, Optional
+from sqlalchemy.exc import IntegrityError
 
 from app.db.models.video_tasks import VideoTask
 from app.db.engine import SessionLocal, get_db
@@ -37,6 +38,13 @@ def insert_video_task(
         db.commit()
         db.refresh(task)
         logger.info(f"Video task inserted. video_id={video_id}, platform={platform}, task_id={task_id}")
+    except IntegrityError:
+        db.rollback()
+        existing = db.query(VideoTask).filter_by(task_id=task_id).first()
+        if existing and (existing.video_id, existing.platform, existing.user_id) == (video_id, platform, user_id):
+            logger.debug("Video task already registered: task_id=%s", task_id)
+        else:
+            logger.exception("Failed to insert video task: task_id=%s", task_id)
     except Exception as e:
         logger.error(f"Failed to insert video task: {e}")
     finally:

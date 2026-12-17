@@ -249,3 +249,13 @@ function readingTime(markdown) {
 }
 
 module.exports = { parse, toPlainText, readingTime };
+
+function readNoteMarkdown(note = {}) {
+  const content = note.markdown ?? note.content;
+  if (Array.isArray(content)) {
+    return content.map((section) => section?.content || '').filter(Boolean).join('\n\n---\n\n');
+  }
+  return typeof content === 'string' ? content : '';
+}
+
+module.exports.readNoteMarkdown = readNoteMarkdown;

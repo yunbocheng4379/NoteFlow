@@ -1,0 +1,8 @@
+@import "paper-page.wxss";
+
+.feature-card { display: block; width: 100%; margin: 14rpx 0 0; text-align: left; color: #343C33; }
+button.feature-card, .feature-panel { padding: 22rpx 24rpx; }
+.feature-top { display: flex; flex-wrap: wrap; gap: 14rpx; margin: 20rpx 0; }
+.feature-error { display: block; color: #994B40; font-size: 25rpx; margin: 14rpx 0; }
+.feature-field { display: block; margin: 18rpx 0; padding: 16rpx 20rpx; color: #343C33; border: 1rpx solid #DFDFD1; background: #FFFEFA; border-radius: 14rpx; font-size: 28rpx; }
+.feature-field input { min-height: 54rpx; }

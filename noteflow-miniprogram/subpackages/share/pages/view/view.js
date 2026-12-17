@@ -1,85 +1,35 @@
-/**
- * 分享落地页
- *
- * 其他用户通过分享链接进入该页面，可查看笔记内容预览。
- * 底部引导用户进入小程序（或下载/注册）。
- */
-const shareService = require('../../../../services/share');
-const markdownParser = require('../../../../utils/markdown-parser');
-const { formatRelativeTime } = require('../../../../utils/format');
+const shareApi = require('../../../../services/share');
+const { parse, readNoteMarkdown } = require('../../../../utils/markdown-parser');
 
 Page({
-  data: {
-    note: null,
-    nodes: [],
-    loading: true,
-    error: '',
-    expired: false,
-  },
+  data: { note: null, nodes: [], loading: true, error: '' },
 
-  onLoad(options) {
-    if (options.id) {
-      this.shareId = options.id;
-      this.loadSharedNote();
-    } else {
-      this.setData({ error: '无效的分享链接', loading: false });
-    }
+  onLoad({ id }) {
+    this.shareId = id;
+    this.loadSharedNote();
   },
 
   async loadSharedNote() {
+    this.setData({ loading: true, error: '' });
     try {
-      const result = await shareService.getSharedNote(this.shareId);
-      if (!result || result.expired) {
-        this.setData({ expired: true, loading: false });
-        return;
-      }
-
-      const note = {
-        ...result,
-        _time: formatRelativeTime(result.created_at),
-        _platform: result.platform || 'unknown',
-      };
-
-      // 解析 Markdown
-      const nodes = result.content
-        ? markdownParser.parse(result.content)
-        : [];
-
-      this.setData({ note, nodes, loading: false });
-    } catch (err) {
-      console.error('[Share] Load failed:', err);
-      this.setData({ error: '笔记不存在或已失效', loading: false });
+      if (!this.shareId) throw new Error('无效的分享地址');
+      const result = await shareApi.viewSharedNote(this.shareId);
+      const note = result?.note;
+      if (!note) throw new Error('分享内容暂时不可用');
+      this.setData({
+        note: { title: note.audio_meta?.title || '分享笔记' },
+        nodes: parse(readNoteMarkdown(note)),
+      });
+    } catch (error) {
+      this.setData({ note: null, nodes: [], error: error.message || '暂时无法打开分享' });
+    } finally {
+      this.setData({ loading: false });
     }
   },
 
-  /** 进入小程序 */
-  onEnterApp() {
-    wx.switchTab({ url: '/pages/home/home' });
-  },
-
-  /** 复制笔记链接 */
-  onCopyLink() {
-    wx.setClipboardData({
-      data: `https://your-domain.com/share/${this.shareId}`,
-      success: () => wx.showToast({ title: '链接已复制', icon: 'success' }),
-    });
-  },
-
   onShareAppMessage() {
-    const { note } = this.data;
-    return {
-      title: note?.title || '看看这篇 AI 生成的笔记',
-      path: `/subpackages/share/pages/view/view?id=${this.shareId}`,
-      imageUrl: note?.video_thumbnail || '',
-    };
-  },
-
-  onShareTimeline() {
-    const { note } = this.data;
-    return {
-      title: note?.title || '看看这篇 AI 生成的笔记',
-      query: `id=${this.shareId}`,
-      imageUrl: note?.video_thumbnail || '',
-    };
+    return this.data.note
+      ? { title: this.data.note.title, path: `/subpackages/share/pages/view/view?id=${encodeURIComponent(this.shareId)}` }
+      : { title: 'NoteFlow', path: '/pages/home/home' };
   },
 });

@@ -1,5 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { relativeTime } = require('../utils/format');
+
+test('relative time accepts the timestamps returned by the API', () => {
+  const oldDate = new Date(2020, 9, 26, 12);
+  assert.equal(relativeTime(oldDate.toISOString()), '2020-10-26');
+  assert.equal(relativeTime(oldDate.getTime(), { compact: true }), '10月26日');
+  assert.equal(relativeTime(new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString()), '昨天');
+  assert.equal(relativeTime('invalid date'), '');
+});
 
 const {
   normalizeAuthResult,
@@ -40,7 +49,7 @@ test('builds VideoRequest field names', () => {
   }), {
     video_url: 'https://www.bilibili.com/video/BV1xx',
     platform: 'bilibili',
-    quality: 'fast',
+    quality: 'medium',
     screenshot: false,
     link: false,
     model_name: 'model-a',
@@ -69,7 +78,7 @@ test('builds a complete home generation form', () => {
 });
 
 test('unwraps success and throws business errors', () => {
-  assert.deepEqual(unwrapResponse({ code: 0, msg: 'success', data: { ok: true } }), { ok: true });
+  assert.deepEqual(unwrapResponse({ code: 0, data: { ok: true } }), { ok: true });
   assert.deepEqual(unwrapResponse({ code: 200, data: { ok: true } }), { ok: true });
   assert.throws(() => unwrapResponse({ code: 400, msg: '参数错误' }), {
     code: 400,
@@ -86,6 +95,9 @@ test('maps task states', () => {
   });
   assert.equal(mapTaskStatus('FAILED').terminal, true);
   assert.equal(mapTaskStatus('PENDING').progress, 12);
+  for (const stage of ['PARSING', 'SUMMARIZING', 'FORMATTING', 'SAVING']) {
+    assert.equal(mapTaskStatus(stage).key, 'processing');
+  }
 });
 
 test('normalizes task list records', () => {
@@ -137,7 +149,6 @@ test('markdown parser emits the node shapes used by the reader', () => {
   assert.equal(nodes.find((node) => node.type === 'code').content, 'const a = 1;');
 });
 
-
 test('generation routes a server catalogue model without a provider configuration', () => {
   const payload = buildGeneratePayload({ model: { id: 1, name: 'model-a', provider_id: 'provider-a' } });
   assert.equal(payload.model_name, 'model-a');
@@ -154,6 +165,9 @@ test('video preview sends the URL and platform the backend expects', async () =>
   const calls = [];
   const modules = {
     '../utils/request': { request: async options => { calls.push(options); return {}; } },
+    '../.env.js': { API_BASE: 'https://noteflow.test' },
+    '../utils/auth': {},
+    '../utils/markdown-parser': require('../utils/markdown-parser'),
     '../utils/contracts': require('../utils/contracts'),
     '../utils/platform-detector': require('../utils/platform-detector'),
   };

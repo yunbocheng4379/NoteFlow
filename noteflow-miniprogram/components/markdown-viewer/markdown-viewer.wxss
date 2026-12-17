@@ -1,7 +1,7 @@
 .md-viewer {
   padding: 24rpx 0;
   line-height: 1.8;
-  color: #243447;
+  color: #292D2A;
 }
 
 /* Headings */
@@ -11,7 +11,7 @@
   font-weight: 700;
   margin: 32rpx 0 16rpx;
   padding-bottom: 12rpx;
-  border-bottom: 2rpx solid #E8EFEC;
+  border-bottom: 2rpx solid #E7E5DD;
 }
 
 .md-h2 {
@@ -33,7 +33,7 @@
   font-size: 28rpx;
   font-weight: 600;
   margin: 20rpx 0 8rpx;
-  color: #6E8983;
+  color: #73786E;
 }
 
 /* Paragraph */
@@ -65,14 +65,14 @@
 }
 
 .md-link {
-  color: #167A6E;
+  color: #343C33;
   text-decoration: underline;
 }
 
 /* Divider */
 .md-divider {
   height: 2rpx;
-  background: #E8EFEC;
+  background: #E7E5DD;
   margin: 32rpx 0;
 }
 
@@ -95,16 +95,16 @@
 
 /* Blockquote */
 .md-blockquote {
-  border-left: 6rpx solid #167A6E;
+  border-left: 6rpx solid #343C33;
   padding: 12rpx 24rpx;
   margin: 16rpx 0;
-  background: #E6F7F5;
+  background: #EFEEE6;
   border-radius: 0 8rpx 8rpx 0;
 }
 
 .blockquote-text {
   font-size: 26rpx;
-  color: #6E8983;
+  color: #73786E;
   font-style: italic;
 }
 
@@ -121,7 +121,7 @@
 
 .list-bullet {
   font-size: 28rpx;
-  color: #6E8983;
+  color: #73786E;
   margin-right: 12rpx;
   width: 24rpx;
   text-align: center;
@@ -130,7 +130,7 @@
 
 .list-number {
   font-size: 28rpx;
-  color: #6E8983;
+  color: #73786E;
   margin-right: 12rpx;
   min-width: 36rpx;
   flex-shrink: 0;
@@ -154,7 +154,7 @@
 .md-image-alt {
   display: block;
   font-size: 22rpx;
-  color: #93A19D;
+  color: #92958D;
   text-align: center;
   margin-top: 8rpx;
 }

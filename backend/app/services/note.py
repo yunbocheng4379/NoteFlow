@@ -12,7 +12,6 @@ from dotenv import load_dotenv
 from app.downloaders.base import Downloader
 from app.downloaders.bilibili_downloader import BilibiliDownloader
 from app.downloaders.douyin_downloader import DouyinDownloader
-from app.downloaders.local_downloader import LocalDownloader
 from app.downloaders.youtube_downloader import YoutubeDownloader
 from app.db.video_task_dao import delete_task_by_video, insert_video_task
 from app.enmus.exception import NoteErrorEnum, ProviderErrorEnum
@@ -32,6 +31,7 @@ from app.services.provider import ProviderService
 from app.transcriber.base import Transcriber
 from app.transcriber.transcriber_provider import get_transcriber, _transcribers
 from app.utils.note_helper import replace_content_markers, prepend_source_link, rebuild_toc
+from app.utils.note_uploads import MEDIA_PREFIX
 from app.utils.screenshot_marker import extract_screenshot_timestamps
 from app.utils.status_code import StatusCode
 from app.utils.video_helper import generate_screenshot
@@ -235,7 +235,8 @@ class NoteGenerator:
                     platform=platform,
                 )
 
-            markdown = prepend_source_link(markdown, str(video_url))
+            if platform != "local" or not str(video_url).startswith(MEDIA_PREFIX):
+                markdown = prepend_source_link(markdown, str(video_url))
 
             # 5. 保存记录到数据库
             self._update_status(task_id, TaskStatus.SAVING)
@@ -358,7 +359,8 @@ class NoteGenerator:
             # 提前元信息为锦上添花，失败不影响主流程
             logger.warning(f"写入临时元信息失败 (task_id={task_id}): {e}")
 
-    def _update_status(self, task_id: Optional[str], status: Union[str, TaskStatus], message: Optional[str] = None):
+    @staticmethod
+    def _update_status(task_id: Optional[str], status: Union[str, TaskStatus], message: Optional[str] = None):
         """
         创建或更新 {task_id}.status.json，记录当前任务状态
 
@@ -398,14 +400,6 @@ class NoteGenerator:
             except:
                 logger.error(f"写入错误  {e}")
 
-        # sync status to DB (best-effort, non-blocking)
-        try:
-            from app.db.video_task_dao import update_task_status
-            completed = status_str in ("SUCCESS", "FAILED")
-            update_task_status(task_id, status_str, completed=completed)
-        except Exception as e:
-            logger.warning(f"同步任务状态到 DB 失败 (task_id={task_id}): {e}")
-
         # 任务失败 → 触发退电 (幂等, 单事务, 内部 refunded_at 防重放)
         if status_str == "FAILED":
             try:
@@ -420,6 +414,14 @@ class NoteGenerator:
             except Exception as e:
                 # 退电失败不能阻塞主流程, 但要记 warning 触发人工巡检
                 logger.warning(f"[refund] 任务失败退电异常 (task_id={task_id}): {e}", exc_info=True)
+
+        # sync status to DB (best-effort, non-blocking)
+        try:
+            from app.db.video_task_dao import update_task_status
+            completed = status_str in ("SUCCESS", "FAILED")
+            update_task_status(task_id, status_str, completed=completed)
+        except Exception as e:
+            logger.warning(f"同步任务状态到 DB 失败 (task_id={task_id}): {e}")
 
     def _translate_note_error(self, exc: Exception, platform: str = "") -> str:
         from app.exceptions.provider import ProviderError
@@ -563,6 +565,11 @@ class NoteGenerator:
                 friendly = translate_download_error(exc, platform=platform)
                 self._update_status(task_id, TaskStatus.FAILED, message=friendly)
                 raise RuntimeError(friendly) from exc
+
+        if platform == "local":
+            audio = downloader.download(video_url=video_url, output_dir=output_path, quality=quality)
+            audio_cache_file.write_text(json.dumps(asdict(audio), ensure_ascii=False), encoding="utf-8")
+            return audio
 
         # 下载音频 — 用 CookiePoolManager.use_cookie 上下文管理 cookie 生命周期
         from app.services.cookie_failure_detector import CookieFailureDetector
@@ -1051,7 +1058,10 @@ class NoteGenerator:
 
     def _save_metadata(self, video_id: str, platform: str, task_id: str, user_id: Optional[int] = None) -> None:
         try:
-            insert_video_task(video_id=video_id, platform=platform, task_id=task_id, user_id=user_id)
+            from app.db.video_task_dao import get_task_by_task_id
+
+            if get_task_by_task_id(task_id) is None:
+                insert_video_task(video_id=video_id, platform=platform, task_id=task_id, user_id=user_id)
             logger.info(f"已保存任务记录到数据库 (video_id={video_id}, platform={platform}, task_id={task_id})")
         except Exception as e:
             logger.error(f"保存任务记录失败：{e}")

@@ -1,64 +1,15 @@
-<!--合集详情页-->
-<view class="container">
-  <block wx:if="{{!loading}}">
-    <!-- 合集头部 -->
-    <view class="header">
-      <view wx:if="{{!renaming}}" class="title-row">
-        <text class="title">{{collection.name}}</text>
-        <text class="edit-btn" bindtap="onRename">编辑</text>
-      </view>
-
-      <view wx:else class="title-row">
-        <input
-          class="title-input"
-          value="{{collection.name}}"
-          focus="{{true}}"
-          bindconfirm="onConfirmRename"
-          bindblur="onCancelRename"
-          maxlength="30"
-        />
-        <text class="cancel-btn" bindtap="onCancelRename">取消</text>
-      </view>
-
-      <view class="meta">
-        <text>{{collection._count}} 篇笔记</text>
-        <text class="meta-sep">·</text>
-        <text>更新于 {{collection._time}}</text>
-      </view>
+<view class="paper-page"><view class="paper-shell">
+  <text class="paper-title">{{collection.name || '合集'}}</text>
+  <text wx:if="{{collection.description}}" class="paper-copy">{{collection.description}}</text>
+  <text wx:if="{{error}}" class="feature-error">{{error}}</text>
+  <text wx:elif="{{loading}}" class="paper-copy">正在读取笔记…</text>
+  <block wx:else>
+    <view class="feature-top" wx:if="{{notes.length}}">
+      <navigator class="feature-button" url="/subpackages/knowledge-base/pages/chat/chat?collectionId={{collection.id}}">对这个合集提问</navigator>
     </view>
-
-    <!-- 笔记列表 -->
-    <view class="note-list" wx:if="{{notes.length > 0}}">
-      <view
-        class="note-card"
-        wx:for="{{notes}}"
-        wx:key="id"
-        data-id="{{item.id}}"
-        bindtap="onTapNote"
-      >
-        <view class="note-cover" wx:if="{{item.video_thumbnail}}">
-          <image src="{{item.video_thumbnail}}" mode="aspectFill" lazy-load />
-        </view>
-        <view class="note-info">
-          <text class="note-title">{{item.title}}</text>
-          <text class="note-time">{{item._time}}</text>
-        </view>
-        <view class="note-action" data-id="{{item.id}}" data-title="{{item.title}}" catchtap="onRemoveNote">
-          <text class="remove-icon">−</text>
-        </view>
-      </view>
-    </view>
-
-    <empty-state
-      wx:else
-      variant="tasks"
-      title="合集中暂无笔记"
-      description="在笔记详情页中可将笔记添加到本合集"
-    />
-
-    <!-- 底部危险操作 -->
-    <view class="danger-zone">
-      <text class="delete-btn" bindtap="onDelete">删除合集</text>
+    <text wx:if="{{!notes.length}}" class="paper-copy">打开一份笔记，选择「加入合集」。</text>
+    <view wx:for="{{notes}}" wx:key="id" class="feature-card">
+      <task-card task="{{item}}" bind:notetap="onOpen" bind:notelongpress="onRemove" />
     </view>
   </block>
-</view>
+</view></view>

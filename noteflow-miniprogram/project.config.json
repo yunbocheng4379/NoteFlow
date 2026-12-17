@@ -28,7 +28,10 @@
     "disableUseStrict": false,
     "ignoreDevUnusedFiles": false,
     "babelSetting": {
-      "ignore": [],
+      "ignore": [
+      { "type": "folder", "value": "tests" },
+      { "type": "folder", "value": "scripts" }
+    ],
       "disablePlugins": [],
       "outputPath": ""
     },
@@ -61,7 +64,10 @@
     }
   },
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      { "type": "folder", "value": "tests" },
+      { "type": "folder", "value": "scripts" }
+    ],
     "include": []
   },
   "editorSetting": {

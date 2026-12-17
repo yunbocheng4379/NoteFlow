@@ -31,9 +31,11 @@ function formatTime(timestamp, format = 'full') {
 /**
  * Relative time (e.g. "3分钟前", "昨天")
  */
-function relativeTime(date) {
-  const now = new Date();
-  const diff = now - date;
+function relativeTime(timestamp, { compact = false } = {}) {
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '';
+  const diff = Date.now() - date.getTime();
   const seconds = Math.floor(diff / 1000);
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
@@ -42,8 +44,9 @@ function relativeTime(date) {
   if (seconds < 60) return '刚刚';
   if (minutes < 60) return `${minutes}分钟前`;
   if (hours < 24) return `${hours}小时前`;
-  if (days < 2) return '昨天';
+  if (!compact && days < 2) return '昨天';
   if (days < 7) return `${days}天前`;
+  if (compact) return `${date.getMonth() + 1}月${date.getDate()}日`;
   return formatTime(date, 'date');
 }
 

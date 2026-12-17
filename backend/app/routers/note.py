@@ -6,15 +6,17 @@ from pathlib import Path
 from typing import List, Optional
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks, UploadFile, File, Depends, Request
+from fastapi import APIRouter, HTTPException, BackgroundTasks, UploadFile, File, Form, Depends, Request
 from pydantic import BaseModel, Field, field_validator
 from dataclasses import asdict
 
 from app.auth.dependencies import get_current_user
 from app.db.engine import get_db
 from app.db.models.users import User
+from app.db.models.video_tasks import VideoTask
 from app.db.video_task_dao import get_task_by_video, insert_video_task, update_task_status, update_task_title
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, aliased, defer
 from app.enmus.exception import NoteErrorEnum
 from app.enmus.note_enums import DownloadQuality
 from app.exceptions.note import NoteError
@@ -23,6 +25,7 @@ from app.services.note import NoteGenerator, logger
 from app.services.kb_permissions import require_pro
 from app.services.task_serial_executor import task_serial_executor
 from app.utils.error_messages import translate_download_error
+from app.utils.note_uploads import MEDIA_PREFIX, resolve_media_file, store_media
 from app.utils.response import ResponseWrapper as R
 from app.utils.url_parser import get_original_video_url, get_task_video_id
 from app.validators.video_url_validator import is_supported_video_url
@@ -166,12 +169,17 @@ def run_note_task(task_id: str, video_url: str, platform: str, quality: Download
         )
 
     logger.info(f"任务进入执行队列 (task_id={task_id}, user_id={user_id})")
-    note = task_serial_executor.run(_execute_note_task)
-    logger.info(f"Note generated: {task_id}")
-    if not note or not note.markdown:
-        logger.warning(f"任务 {task_id} 执行失败，跳过保存")
+    try:
+        note = task_serial_executor.run(_execute_note_task)
+        if note is None:  # The generator has already recorded the failure and refunded the attempt.
+            return
+        if not note.markdown or not note.markdown.strip():
+            raise ValueError("笔记内容为空")
+        save_note_to_file(task_id, note)
+    except Exception:
+        logger.exception("笔记结果保存失败 (task_id=%s)", task_id)
+        NoteGenerator._update_status(task_id, TaskStatus.FAILED, message="笔记保存失败，请重试")
         return
-    save_note_to_file(task_id, note)
 
     # The result file must exist before SUCCESS is visible to polling clients.
     generator = generator_holder.get("generator")
@@ -257,11 +265,74 @@ async def upload(file: UploadFile = File(...), current_user: User = Depends(get_
         return R.error(msg=translate_upload_error(e))
 
 
+@router.post("/note-media")
+async def upload_note_media(
+    file: UploadFile = File(...),
+    original_name: str = Form(""),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return R.success(await store_media(file, current_user.id, original_name))
+    except ValueError as error:
+        return R.error(msg=str(error), code=400)
+    except OSError:
+        logger.exception("本地媒体上传失败")
+        return R.error(msg="文件上传失败，请稍后重试")
+
+
 @router.post("/generate_note")
 def generate_note(data: VideoRequest, background_tasks: BackgroundTasks,
                   current_user: User = Depends(get_current_user),
                   db: Session = Depends(get_db)):
+    return _submit_note(data, background_tasks, current_user, db)
+
+
+@router.post("/tasks/{task_id}/retry")
+def retry_note(task_id: str, background_tasks: BackgroundTasks,
+               current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    task = db.query(VideoTask).filter_by(task_id=task_id, user_id=current_user.id).with_for_update().first()
+    if task is None:
+        return R.error(msg="找不到这份笔记", code=404)
+
+    attempt = db.query(VideoTask.task_id).filter_by(retry_of=task_id).with_for_update().first()
+    if attempt:
+        return R.success({"task_id": attempt.task_id})
+    if task.status != TaskStatus.FAILED.value:
+        return R.error(msg="当前笔记未处于失败状态", code=409)
+    if not task.generation_request:
+        return R.error(msg="这份旧笔记未保存完整的生成设置，请重新创建笔记", code=409)
+
     try:
+        data = VideoRequest.model_validate(task.generation_request)
+    except (ValueError, NoteError):
+        return R.error(msg="这份笔记的原始生成设置已不可用，请重新创建笔记", code=409)
+    return _submit_note(data, background_tasks, current_user, db, retry_of=task_id)
+
+
+def _submit_note(data: VideoRequest, background_tasks: BackgroundTasks, current_user: User,
+                 db: Session, retry_of: str | None = None):
+    try:
+        if data.platform == "local":
+            try:
+                resolve_media_file(data.video_url, current_user.id)
+            except ValueError as error:
+                return R.error(msg=str(error), code=400)
+            if data.video_url.startswith(MEDIA_PREFIX) and (
+                data.screenshot or data.video_understanding or "screenshot" in (data.format or [])
+            ):
+                return R.error(msg="小程序本地文件暂不支持截图或视频画面分析", code=400)
+        elif data.video_url.startswith(MEDIA_PREFIX):
+            return R.error(msg="请选择本地文件来源", code=400)
+
+        existing = None
+        if data.task_id:
+            try:
+                uuid.UUID(data.task_id)
+            except ValueError:
+                return R.error(msg="任务 ID 无效", code=400)
+            existing = db.query(VideoTask).filter_by(task_id=data.task_id).first()
+            if existing and existing.user_id != current_user.id:
+                return R.error(msg="找不到这份笔记", code=404)
         if data.screenshot or "screenshot" in (data.format or []):
             require_pro(current_user, "原片截图")
 
@@ -314,7 +385,7 @@ def generate_note(data: VideoRequest, background_tasks: BackgroundTasks,
 
         if data.task_id:
             task_id = data.task_id
-            logger.info(f"重试模式，复用已有 task_id={task_id}")
+            logger.info(f"使用客户端指定的 task_id={task_id}")
         else:
             task_id = str(uuid.uuid4())
 
@@ -348,34 +419,31 @@ def generate_note(data: VideoRequest, background_tasks: BackgroundTasks,
                     model_name=data.model_name,
                     note=f"生成笔记: {(data.video_url or '')[:80]}",
                 )
-                db.commit()
             except InsufficientCreditError as ic:
                 db.rollback()
                 return R.error(msg=ic.message, code=ic.code, data=ic.data)
-            except Exception:
-                db.rollback()
-                raise
         # ==================== 电力预扣费结束 ====================
 
-        NoteGenerator(user_id=current_user.id)._update_status(task_id, TaskStatus.PENDING)
+        if existing is None:
+            existing = VideoTask(task_id=task_id, user_id=current_user.id, retry_of=retry_of)
+            db.add(existing)
+        existing.video_id = video_id
+        existing.video_url = data.video_url
+        existing.platform = data.platform
+        existing.model_name = data.model_name
+        existing.credits_used = required
+        existing.status = TaskStatus.PENDING.value
+        existing.completed_at = None
+        existing.generation_request = data.model_dump(mode="json", exclude={"task_id"})
+        db.commit()
+
+        NoteGenerator._update_status(task_id, TaskStatus.PENDING)
 
         if data.prefetched_transcript:
             try:
                 _persist_prefetched_transcript(task_id, data.prefetched_transcript)
             except Exception as e:
                 logger.warning(f"写入预取字幕失败 (task_id={task_id}): {e}")
-
-        # 写入 video_task 记录，绑定 user_id (实际扣费额已在流水中)
-        if video_id:
-            insert_video_task(
-                video_id=video_id,
-                platform=data.platform,
-                task_id=task_id,
-                user_id=current_user.id,
-                video_url=data.video_url,
-                model_name=data.model_name,
-                credits_used=required,
-            )
 
         background_tasks.add_task(
             run_note_task, task_id, data.video_url, data.platform, data.quality,
@@ -385,11 +453,20 @@ def generate_note(data: VideoRequest, background_tasks: BackgroundTasks,
             data.collection_id,
         )
         return R.success({"task_id": task_id})
+    except IntegrityError:
+        db.rollback()
+        if retry_of:
+            attempt = db.query(VideoTask.task_id).filter_by(retry_of=retry_of).first()
+            if attempt:
+                return R.success({"task_id": attempt.task_id})
+        logger.exception("生成任务写入失败")
+        return R.error(msg="提交任务失败，请稍后重试")
     except NoteError as e:
+        db.rollback()
         logger.error(f"generate_note 参数错误: {e.message}", exc_info=True)
         return R.error(msg=e.message, code=e.code)
     except Exception as e:
-        from app.enmus.platform_status import PlatformDisabledError
+        db.rollback()
         if isinstance(e, PlatformDisabledError):
             logger.warning(f"平台 {e.platform} 已禁用，拒绝生成请求")
             return R.error(msg=e.message, code=NoteErrorEnum.PLATFORM_NOT_SUPPORTED.code)
@@ -398,7 +475,31 @@ def generate_note(data: VideoRequest, background_tasks: BackgroundTasks,
 
 
 @router.get("/task_status/{task_id}")
-def get_task_status(task_id: str, current_user: User = Depends(get_current_user)):
+def get_task_status(
+    task_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    task = db.query(VideoTask.platform, VideoTask.video_url, VideoTask.video_id, VideoTask.model_name).filter_by(
+        task_id=task_id, user_id=current_user.id
+    ).first()
+    if task is None:
+        return R.error("找不到这份笔记", code=404)
+
+    def completed_result(result: dict, message: str = ""):
+        _apply_custom_title(task_id, result)
+        return R.success({
+            "status": TaskStatus.SUCCESS.value,
+            "result": result,
+            "message": message,
+            "task_id": task_id,
+            "model_name": task.model_name,
+            "platform": task.platform,
+            "video_id": task.video_id if task.platform != "local" else "",
+            "video_url": get_original_video_url(task.video_url, task.platform, task.video_id)
+            if task.platform != "local" else "",
+        })
+
     status_path = os.path.join(NOTE_OUTPUT_DIR, f"{task_id}.status.json")
     result_path = os.path.join(NOTE_OUTPUT_DIR, f"{task_id}.json")
 
@@ -413,13 +514,7 @@ def get_task_status(task_id: str, current_user: User = Depends(get_current_user)
             if os.path.exists(result_path):
                 with open(result_path, "r", encoding="utf-8") as rf:
                     result_content = json.load(rf)
-                _apply_custom_title(task_id, result_content)
-                return R.success({
-                    "status": status,
-                    "result": result_content,
-                    "message": message,
-                    "task_id": task_id,
-                })
+                return completed_result(result_content, message)
             else:
                 return R.success({
                     "status": TaskStatus.PENDING.value,
@@ -444,8 +539,7 @@ def get_task_status(task_id: str, current_user: User = Depends(get_current_user)
     if os.path.exists(result_path):
         with open(result_path, "r", encoding="utf-8") as f:
             result_content = json.load(f)
-        _apply_custom_title(task_id, result_content)
-        return R.success({"status": TaskStatus.SUCCESS.value, "result": result_content, "task_id": task_id})
+        return completed_result(result_content)
 
     return R.success({"status": TaskStatus.PENDING.value, "message": "任务排队中", "task_id": task_id})
 
@@ -508,12 +602,13 @@ def update_note_content(task_id: str, data: UpdateNoteRequest, current_user: Use
 @router.get("/tasks")
 def list_tasks(current_user: User = Depends(get_current_user)):
     """返回当前用户所有任务的摘要列表。"""
-    from app.db.engine import get_db
-    from app.db.models.video_tasks import VideoTask
     db = next(get_db())
     try:
+        attempt = aliased(VideoTask)
         rows = (
-            db.query(VideoTask)
+            db.query(VideoTask, (VideoTask.generation_request.is_not(None) & attempt.task_id.is_(None)).label("can_retry"))
+            .options(defer(VideoTask.generation_request))
+            .outerjoin(attempt, attempt.retry_of == VideoTask.task_id)
             .filter(VideoTask.user_id == current_user.id)
             .order_by(VideoTask.created_at.desc())
             .all()
@@ -522,7 +617,7 @@ def list_tasks(current_user: User = Depends(get_current_user)):
         db.close()
 
     results = []
-    for row in rows:
+    for row, can_retry in rows:
         task_id = row.task_id
         result_path = os.path.join(NOTE_OUTPUT_DIR, f"{task_id}.json")
 
@@ -567,6 +662,7 @@ def list_tasks(current_user: User = Depends(get_current_user)):
             "created_at": row.created_at.isoformat() if row.created_at else "",
             "completed_at": row.completed_at.isoformat() if row.completed_at else "",
             "status": status,
+            "retryable": status == TaskStatus.FAILED.value and can_retry,
             "title": row.custom_title or title,
             "cover_url": cover_url,
             "duration": duration,

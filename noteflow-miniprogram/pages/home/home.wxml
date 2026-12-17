@@ -1,24 +1,31 @@
-<scroll-view class="home-page" scroll-y enhanced show-scrollbar="{{false}}">
+<view class="home-page">
   <view class="home-shell">
     <view class="home-header">
       <view class="brand-lockup"><image class="brand-logo" src="/images/icons/pc-brand.png" mode="aspectFit" /><text class="header-logo">NoteFlow</text></view>
-      <view class="credit-pill"><image class="credit-pill-icon" src="/images/icons/bolt-accent.png" /><text>{{credits}}</text><text class="credit-pill-label">电力</text></view>
+      <view class="credit-pill"><image src="/images/icons/bolt-accent.png" /><text>{{credits}}</text><text class="credit-pill-label">电力</text></view>
     </view>
     <view class="home-intro">
       <view class="intro-main">
-        <view class="intro-title">一条视频链接，</view>
+        <view class="intro-title">视频和音频，</view>
         <view class="intro-title intro-accent">变成一份笔记。</view>
-        <text class="intro-copy">AI 视频笔记助手，与你的观看和学习一起工作。</text>
+        <text class="intro-copy">AI 音视频笔记助手</text>
       </view>
     </view>
 
-    <view class="section-label"><view class="section-name"><text class="section-index">01</text><text>开始一份新笔记</text></view><text class="section-note">从一个链接开始</text></view>
-    <view class="input-card">
-      <view class="input-heading"><view class="input-label"><image class="ui-icon" src="/images/icons/link.png" /><text>视频链接</text></view><view wx:if="{{videoUrl}}" class="clear-button" bindtap="onClearUrl"><image class="clear-icon" src="/images/icons/close.png" /></view><text wx:else class="input-tag">自动识别</text></view>
+    <view wx:if="{{!localMedia && !uploading}}" class="input-card">
+      <view class="input-heading"><view class="input-label"><image class="ui-icon" src="/images/icons/link.png" /><text>视频链接</text></view><view wx:if="{{videoUrl}}" class="clear-button" bindtap="onClearUrl"><image src="/images/icons/close.png" /></view><text wx:else class="input-tag">自动识别</text></view>
       <input class="url-input" value="{{videoUrl}}" placeholder="在这里粘贴视频链接…" placeholder-style="color:#A0A197" bindinput="onUrlInput" bindconfirm="parseVideoUrl" confirm-type="done" />
       <view class="input-footer"><text wx:if="{{urlLoading}}" class="inline-status">正在读取视频信息…</text><text wx:elif="{{urlError}}" class="inline-error">{{urlError}}</text><text wx:else class="input-hint">支持 B站、YouTube、抖音、快手</text><text wx:if="{{urlError && videoUrl}}" class="retry-link" bindtap="onRetryParse">重试</text></view>
     </view>
-    <video-preview wx:if="{{urlParsed || urlLoading}}" videoInfo="{{videoInfo}}" loading="{{urlLoading}}" error="{{urlError}}" />
+    <view wx:if="{{localMedia}}" class="input-card media-file">
+      <view class="input-heading"><text class="input-label">本地文件</text><button class="feature-link" bindtap="onClearLocalMedia">移除</button></view>
+      <text class="media-name">{{localMedia.title}}</text>
+    </view>
+    <button wx:else class="media-button" bindtap="onChooseLocalMedia" disabled="{{uploading || submitting}}">
+      {{uploading ? (uploadProgress < 100 ? '正在上传 ' + uploadProgress + '%' : '正在检查文件…') : '从相册或微信聊天上传'}}
+    </button>
+    <view wx:if="{{uploadError}}" class="media-error"><text>{{uploadError}}</text><button class="feature-link" bindtap="onRetryUpload">重试上传</button></view>
+    <video-preview wx:if="{{!localMedia && (urlParsed || urlLoading)}}" videoInfo="{{videoInfo}}" loading="{{urlLoading}}" error="{{urlError}}" />
     <text wx:if="{{isLoggedIn && configError}}" class="inline-error" bindtap="loadConfig">{{configError}} · 重试</text>
     <view wx:if="{{urlParsed}}" class="config-card" bindtap="onOpenModelSelector"><view class="config-heading"><text>生成偏好</text><text class="config-edit">调整</text></view><view class="config-row"><view class="config-item"><text class="config-label">AI 模型</text><text class="config-value">{{selectedModel ? selectedModel.name : (modelsLoading ? '正在加载' : '暂无可用模型')}}</text></view><view class="config-divider"></view><view class="config-item"><text class="config-label">笔记风格</text><text class="config-value">{{selectedStyle ? selectedStyle.name : '默认风格'}}</text></view><image class="config-arrow" src="/images/icons/chevron.png" /></view></view>
     <view class="action-section">
@@ -26,11 +33,32 @@
       <navigator wx:if="{{!isLoggedIn}}" class="submit-btn" url="/pages/login/login" open-type="navigate"><text>登录后开始</text><image class="submit-arrow" src="/images/icons/arrow-white.png" /></navigator>
       <button wx:else class="submit-btn" style="width:100%;height:89rpx;margin:0;padding:0 26rpx;border-radius:18rpx;background:{{submitting || !urlParsed || pendingTaskId || modelsLoading || !selectedModel ? '#B2B8A9' : '#343C33'}};color:#FFFFFF;" loading="{{submitting}}" disabled="{{submitting || !urlParsed || pendingTaskId || modelsLoading || !selectedModel}}" bindtap="onSubmit"><image wx:if="{{!submitting}}" class="submit-spark" src="/images/icons/spark-white.png" /><text>{{pendingTaskId ? '正在生成笔记' : '生成我的笔记'}}</text><image class="submit-arrow" src="/images/icons/arrow-white.png" /></button>
       <text wx:if="{{urlParsed && selectedModel}}" class="cost-hint">生成时按视频时长与所选模型计费</text>
-      <view wx:else class="process-caption"><text>识别视频</text><view class="process-divider"></view><text>提炼重点</text><view class="process-divider"></view><text>沉淀知识</text></view>
     </view>
 
-    <view wx:if="{{isLoggedIn && recentTasks.length}}" class="recent-section"><view class="section-label"><view class="section-name"><text class="section-index">02</text><text>最近留下的灵感</text></view><view class="section-link" bindtap="onRecentTaskTap"><text>全部笔记</text><image class="section-link-icon" src="/images/icons/chevron.png" /></view></view><block wx:for="{{recentTasks}}" wx:key="id"><view class="recent-card" data-task="{{item}}" bindtap="onRecentTaskTap"><view class="recent-icon"><image class="recent-note-icon" src="/images/icons/note.png" /></view><view class="recent-body"><text class="recent-title">{{item.title}}</text><view class="recent-meta"><text>{{item.platform || '视频'}}</text><text class="meta-separator">/</text><text>{{item.statusLabel}}</text></view></view><image class="recent-arrow" src="/images/icons/chevron.png" /></view></block></view>
-    <view wx:else class="support-card"><image class="support-icon" src="/images/icons/note.png" /><view><text class="support-title">好内容，值得再读一次。</text><text class="support-copy">你的第一份笔记，会从这里开始。</text></view></view>
+    <view wx:if="{{isLoggedIn && recentTasks.length}}" class="recent-section">
+      <view class="section-label">
+        <text class="section-name">最近笔记</text>
+        <navigator class="section-link" url="/pages/tasks/tasks" open-type="switchTab">
+          <text>全部笔记</text>
+          <image class="paper-chevron" src="/images/icons/chevron.png" mode="aspectFit" />
+        </navigator>
+      </view>
+      <view class="recent-list">
+        <task-card wx:for="{{recentTasks}}" wx:key="id" task="{{item}}" compact="{{true}}" bind:notetap="onRecentTaskTap" />
+      </view>
+    </view>
+    <navigator wx:else class="paper-card library-entry" url="/pages/tasks/tasks" open-type="switchTab">
+      <view class="paper-illustration paper-compact" aria-hidden="true">
+        <view class="paper-sheet">
+          <image class="paper-symbol" src="/images/icons/note.png" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="library-copy">
+        <text class="library-title">我的笔记</text>
+        <text class="library-caption">查看生成记录</text>
+      </view>
+      <image class="paper-chevron" src="/images/icons/chevron.png" mode="aspectFit" />
+    </navigator>
   </view>
-  <model-selector visible="{{modelSelectorVisible}}" models="{{models}}" styles="{{styles}}" selectedModel="{{selectedModel}}" selectedStyle="{{selectedStyle}}" bind:selectModel="onSelectModel" bind:selectStyle="onSelectStyle" bind:close="onCloseModelSelector" />
-</scroll-view>
+  <model-selector wx:if="{{isLoggedIn}}" visible="{{modelSelectorVisible}}" models="{{models}}" styles="{{styles}}" selectedModel="{{selectedModel}}" selectedStyle="{{selectedStyle}}" bind:selectModel="onSelectModel" bind:selectStyle="onSelectStyle" bind:close="onCloseModelSelector" />
+</view>

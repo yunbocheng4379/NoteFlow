@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, func
+from sqlalchemy import Column, Integer, String, DateTime, JSON, func
 
 from app.db.engine import Base
 
@@ -23,3 +23,5 @@ class VideoTask(Base):
     created_at = Column(DateTime, server_default=func.now(), comment="任务创建时间")
     batch_id = Column(String(64), nullable=True, index=True, comment="批量任务分组 ID；由 /generate_notes_batch 统一生成，单个任务为 NULL")
     custom_title = Column(String(200), nullable=True, comment="用户手动设置的笔记标题；非空时覆盖自动提取的视频标题")
+    generation_request = Column(JSON(none_as_null=True), nullable=True)
+    retry_of = Column(String(64), unique=True, nullable=True)

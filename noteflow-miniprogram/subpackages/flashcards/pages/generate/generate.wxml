@@ -1,69 +1,21 @@
-<!--生成闪记卡页-->
-<view class="container">
-  <!-- 笔记选择 + 参数配置 -->
-  <view class="config-panel">
-    <view class="config-row" bindtap="onSelectNote">
-      <text class="config-label">选择笔记</text>
-      <view class="config-value-row">
-        <text class="config-value {{noteTitle ? '' : 'placeholder'}}">{{noteTitle || '点击选择'}}</text>
-        <text class="config-arrow">›</text>
-      </view>
-    </view>
-
-    <view class="config-row">
-      <text class="config-label">卡片数量</text>
-      <view class="count-options">
-        <text
-          wx:for="{{countOptions}}"
-          wx:key="*this"
-          wx:for-item="n"
-          class="count-chip {{count === n ? 'active' : ''}}"
-          data-n="{{n}}"
-          bindtap="onSelectCount"
-        >{{n}} 张</text>
-      </view>
-    </view>
-
-    <button
-      class="generate-btn {{generating ? 'loading' : ''}}"
-      bindtap="onGenerate"
-      disabled="{{generating}}"
-      loading="{{generating}}"
-    >
-      {{generating ? 'AI 生成中...' : '生成闪记卡'}}
-    </button>
+<view class="paper-page"><view class="paper-shell">
+  <text class="paper-title">闪记卡</text>
+  <text class="paper-copy">把这份笔记的重点做成自测卡片。</text>
+  <text wx:if="{{loading}}" class="paper-copy">正在读取卡组…</text>
+  <text wx:if="{{error}}" class="feature-error">{{error}}</text>
+  <view wx:if="{{!loading}}" class="paper-card feature-card feature-panel">
+    <picker mode="selector" range="{{models}}" range-key="name" value="{{modelIndex}}" bindchange="onModelChange" disabled="{{generating || !models.length}}">
+      <view class="feature-field">{{models.length ? models[modelIndex].name : '暂无可用模型'}} ›</view>
+    </picker>
+    <picker mode="selector" range="{{counts}}" value="{{countIndex}}" bindchange="onCountChange" disabled="{{generating}}">
+      <view class="feature-field">{{counts[countIndex]}} 张卡片 ›</view>
+    </picker>
+    <button class="feature-button" bindtap="onGenerate" disabled="{{generating || !models.length}}" loading="{{generating}}">生成闪记卡</button>
+    <text class="paper-copy">按所选模型扣除电力。</text>
+    <button wx:if="{{!models.length || error}}" class="feature-link" bindtap="loadOptions" disabled="{{generating}}">刷新卡组和模型</button>
   </view>
-
-  <!-- 卡片预览 -->
-  <view class="cards-section" wx:if="{{cards.length > 0}}">
-    <view class="cards-header">
-      <text class="cards-title">预览 ({{cards.length}} 张)</text>
-      <view class="cards-actions">
-        <text class="action-text" wx:if="{{!saved}}" bindtap="onSave">保存</text>
-        <text class="saved-text" wx:else>已保存 ✓</text>
-        <text class="action-text" bindtap="onStartStudy">去学习 →</text>
-      </view>
-    </view>
-
-    <view class="cards-grid">
-      <view
-        class="flashcard {{item.flipped ? 'flipped' : ''}}"
-        wx:for="{{cards}}"
-        wx:key="index"
-        data-index="{{item.index - 1}}"
-        bindtap="onFlipCard"
-      >
-        <view class="card-inner">
-          <view class="card-front">
-            <text class="card-label">Q</text>
-            <text class="card-content">{{item.front || item.question}}</text>
-          </view>
-          <view class="card-back">
-            <text class="card-label">A</text>
-            <text class="card-content">{{item.back || item.answer}}</text>
-          </view>
-        </view>
-      </view>
-    </view>
-  </view>
-</view>
+  <navigator wx:for="{{sets}}" wx:key="id" class="paper-card feature-card feature-panel" url="/subpackages/flashcards/pages/study/study?id={{item.id}}">
+    <text class="paper-heading">{{item.title || '闪记卡组'}}</text>
+    <text class="paper-copy">{{item.card_count}} 张 · 复习 ›</text>
+  </navigator>
+</view></view>

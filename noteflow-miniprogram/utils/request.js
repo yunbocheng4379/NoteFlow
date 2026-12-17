@@ -34,6 +34,7 @@ function request(options = {}) {
     method = 'GET',
     data = {},
     header = {},
+    dataType = 'json',
     timeout = ENV.REQUEST_TIMEOUT,
     suppressToast = false,
     noAuth = false,
@@ -41,12 +42,13 @@ function request(options = {}) {
   } = options;
 
   // Request deduplication for concurrent GET calls
-  const dedupKey = dedup ? `${method}:${url}:${JSON.stringify(data)}` : null;
+  const token = noAuth ? '' : wx.getStorageSync('access_token') || '';
+  const dedupKey = dedup ? JSON.stringify([method, url, data, dataType, noAuth, token]) : null;
   if (dedupKey && _pendingRequests[dedupKey]) {
     return _pendingRequests[dedupKey];
   }
 
-  const p = _executeRequest({ url, method, data, header, timeout, suppressToast, noAuth });
+  const p = _executeRequest({ url, method, data, header, dataType, timeout, suppressToast, noAuth, token });
 
   if (dedupKey) {
     _pendingRequests[dedupKey] = p;
@@ -57,11 +59,9 @@ function request(options = {}) {
   return p;
 }
 
-function _executeRequest({ url, method, data, header, timeout, suppressToast, noAuth }) {
+function _executeRequest({ url, method, data, header, dataType, timeout, suppressToast, noAuth, token }) {
   return new Promise((resolve, reject) => {
     const fullUrl = url.startsWith('http') ? url : `${ENV.API_BASE}${url}`;
-    const token = wx.getStorageSync('access_token');
-
     const headers = {
       'Content-Type': 'application/json',
       ...(token && !noAuth ? { 'Authorization': `Bearer ${token}` } : {}),
@@ -73,10 +73,11 @@ function _executeRequest({ url, method, data, header, timeout, suppressToast, no
       method,
       data,
       header: headers,
+      ...(dataType !== 'json' ? { dataType } : {}),
       timeout,
       success: (res) => {
         if (res.statusCode === 401 && !noAuth) {
-          clearSession();
+          if (token === (wx.getStorageSync('access_token') || '')) clearSession();
           reject({ code: 401, message: '登录已过期，请重新登录' });
           return;
         }
@@ -89,8 +90,12 @@ function _executeRequest({ url, method, data, header, timeout, suppressToast, no
             reject(error);
           }
         } else {
-          const detail = res.data?.detail;
-          const msg = res.data?.msg || (typeof detail === 'string' ? detail : `请求异常 (${res.statusCode})`);
+          let body = res.data;
+          if (typeof body === 'string') {
+            try { body = JSON.parse(body); } catch { body = null; }
+          }
+          const detail = body?.detail;
+          const msg = body?.msg || (typeof detail === 'string' ? detail : `请求异常 (${res.statusCode})`);
           if (!suppressToast) {
             wx.showToast({ title: msg, icon: 'none', duration: 2500 });
           }

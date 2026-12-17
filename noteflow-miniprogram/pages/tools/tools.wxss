@@ -1,11 +1,100 @@
-.tools-page { padding: 38rpx; }
-.tools-title { display: block; margin-bottom: 28rpx; font-family: 'Songti SC', serif; font-size: 48rpx; font-weight: 600; }
-.tools-card { margin-bottom: 18rpx; padding: 27rpx; background: #FFFEFA; border: 1rpx solid #E6E3D9; border-radius: 22rpx; }
-.tools-row, .item-label { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; }
-.item-label { justify-content: flex-start; color: #343C33; font-weight: 600; }
-.item-label image { width: 32rpx; height: 32rpx; }
-.chevron { width: 22rpx; height: 22rpx; opacity: .55; }
-.tools-copy { display: block; margin-top: 9rpx; color: #73786E; font-size: 23rpx; }
-.model-list { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 18rpx; }
-.model-name { max-width: 100%; padding: 9rpx 15rpx; border: 1rpx solid #E3E0D4; border-radius: 10rpx; background: #F0EEE6; color: #343C33; font-size: 23rpx; overflow-wrap: anywhere; }
-.retry { margin-top: 15rpx; color: #965649; font-size: 23rpx; }
+@import "../../styles/paper-page.wxss";
+
+.tools-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.model-card {
+  padding: 28rpx;
+  background: linear-gradient(145deg, #FFFEFA 50%, #F4F2E9);
+}
+
+.model-heading,
+.tool-row {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.model-text,
+.tool-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.model-heading .paper-copy {
+  margin-top: 8rpx;
+}
+
+.model-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 18rpx;
+}
+
+.model-name {
+  max-width: 100%;
+  padding: 9rpx 15rpx;
+  border: 1rpx solid #E3E0D4;
+  border-radius: 10rpx;
+  background: #F0EEE6;
+  color: #343C33;
+  font-size: 23rpx;
+  overflow-wrap: anywhere;
+}
+
+.model-status,
+.model-error {
+  display: block;
+  margin-top: 16rpx;
+  color: #697064;
+  font-size: 23rpx;
+}
+
+.model-error {
+  color: #8E4B3E;
+}
+
+.tool-card {
+  padding: 22rpx 24rpx;
+  border-radius: 22rpx;
+}
+
+.tool-card-pressed {
+  background: #F0EFE7;
+}
+
+.tool-title {
+  display: block;
+  color: #343C33;
+  font-size: 27rpx;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.tool-copy {
+  display: block;
+  margin-top: 6rpx;
+  color: #697064;
+  font-size: 23rpx;
+  line-height: 1.4;
+}
+
+.tool-action {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 65rpx;
+  margin: 14rpx 0 0;
+  padding: 0 18rpx;
+  border: 1rpx solid #E3E0D4;
+  border-radius: 13rpx;
+  background: #F0EEE6;
+  color: #343C33;
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1.3;
+}

@@ -1,0 +1,167 @@
+.paper-page {
+  min-height: 100%;
+  background: #F7F5F0;
+}
+
+.paper-shell {
+  padding: 42rpx 38rpx 52rpx;
+}
+
+.paper-header {
+  margin-bottom: 30rpx;
+}
+
+.paper-title {
+  display: block;
+  color: #292D2A;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  font-size: 55rpx;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.paper-card {
+  border: 1rpx solid #E6E3D9;
+  border-radius: 26rpx;
+  background: #FFFEFA;
+}
+
+.paper-guest {
+  padding: 38rpx 32rpx 34rpx;
+  background: linear-gradient(145deg, #FFFEFA 42%, #F0EFE5);
+}
+
+.paper-illustration {
+  position: relative;
+  flex-shrink: 0;
+  width: 109rpx;
+  height: 116rpx;
+}
+
+.paper-illustration::before {
+  position: absolute;
+  top: 10rpx;
+  left: 17rpx;
+  width: 80rpx;
+  height: 92rpx;
+  border: 1rpx solid #E2DFCF;
+  border-radius: 17rpx;
+  background: #EBE8D9;
+  content: '';
+  transform: rotate(11deg);
+}
+
+.paper-sheet {
+  position: absolute;
+  top: 4rpx;
+  left: 6rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 79rpx;
+  height: 95rpx;
+  border: 1rpx solid #DDDACE;
+  border-radius: 16rpx;
+  background: #FFFEF9;
+  transform: rotate(-7deg);
+}
+
+.paper-symbol {
+  width: 43rpx;
+  height: 43rpx;
+  opacity: .72;
+}
+
+.paper-guest .paper-illustration {
+  margin-bottom: 24rpx;
+}
+
+.paper-heading {
+  display: block;
+  color: #343C33;
+  font-size: 34rpx;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.paper-copy {
+  display: block;
+  margin-top: 13rpx;
+  color: #697064;
+  font-size: 24rpx;
+  line-height: 1.58;
+}
+
+.paper-primary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 89rpx;
+  margin-top: 31rpx;
+  padding: 0 58rpx;
+  border-radius: 18rpx;
+  background: #343C33;
+  color: #FFFFFF;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.paper-arrow {
+  position: absolute;
+  right: 26rpx;
+  width: 29rpx;
+  height: 29rpx;
+  opacity: .85;
+}
+
+.paper-row-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 62rpx;
+  height: 62rpx;
+  border: 1rpx solid #E9E5D8;
+  border-radius: 15rpx;
+  background: #F0EEE6;
+}
+
+.paper-row-glyph {
+  width: 33rpx;
+  height: 33rpx;
+  opacity: .76;
+}
+
+.paper-chevron {
+  flex-shrink: 0;
+  width: 23rpx;
+  height: 23rpx;
+  opacity: .55;
+}
+
+.paper-illustration.paper-compact {
+  width: 76rpx;
+  height: 76rpx;
+}
+
+.paper-compact::before {
+  top: 8rpx;
+  left: 17rpx;
+  width: 50rpx;
+  height: 60rpx;
+  border-radius: 11rpx;
+}
+
+.paper-compact .paper-sheet {
+  top: 5rpx;
+  left: 8rpx;
+  width: 51rpx;
+  height: 61rpx;
+  border-radius: 11rpx;
+}
+
+.paper-compact .paper-symbol {
+  width: 31rpx;
+  height: 31rpx;
+}

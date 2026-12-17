@@ -4,10 +4,13 @@ import os
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
 from app.db import note_share_dao, collection_share_dao, note_collection_dao
+from app.db.engine import get_db
 from app.db.models.users import User
+from app.db.models.video_tasks import VideoTask
 from app.utils.export import ExportUtils
 from app.utils.export_helpers import (
     SUPPORTED_EXPORT_FORMATS,
@@ -65,9 +68,17 @@ def _file_response(file_path: str) -> FileResponse:
     )
 
 
+def _require_note_owner(db: Session, task_id: str, user_id: int) -> None:
+    if not db.query(VideoTask.task_id).filter_by(task_id=task_id, user_id=user_id).first():
+        raise HTTPException(status_code=404, detail="笔记不存在或无权限访问")
+
+
 @router.get("/status/{task_id}")
-def get_share_status(task_id: str):
+def get_share_status(
+    task_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
     """查询某个任务的分享状态（token、是否激活、浏览次数）。"""
+    _require_note_owner(db, task_id, current_user.id)
     record = note_share_dao.get_by_task_id(task_id)
     if not record:
         return R.success({"is_active": False, "share_token": None, "view_count": 0})
@@ -79,8 +90,11 @@ def get_share_status(task_id: str):
 
 
 @router.post("/enable/{task_id}")
-def enable_share(task_id: str):
+def enable_share(
+    task_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
     """开启/恢复分享，返回 share_token。"""
+    _require_note_owner(db, task_id, current_user.id)
     record = note_share_dao.enable_share(task_id)
     return R.success({
         "is_active": record.is_active,
@@ -90,14 +104,17 @@ def enable_share(task_id: str):
 
 
 @router.post("/disable/{task_id}")
-def disable_share(task_id: str):
+def disable_share(
+    task_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
     """关闭分享（保留 token 但标记 is_active=False）。"""
+    _require_note_owner(db, task_id, current_user.id)
     note_share_dao.disable_share(task_id)
     return R.success({"is_active": False})
 
 
 @router.get("/view/{token}")
-def view_shared_note(token: str):
+def view_shared_note(token: str, db: Session = Depends(get_db)):
     """公开接口：凭 token 访问已分享的笔记内容，同时自增浏览次数。无需登录。"""
     record = note_share_dao.get_by_token(token)
     if not record or not record.is_active:
@@ -107,16 +124,26 @@ def view_shared_note(token: str):
     if not os.path.exists(result_path):
         raise HTTPException(status_code=404, detail="笔记内容不存在")
 
-    note_share_dao.increment_view(token)
-
     with open(result_path, "r", encoding="utf-8") as f:
         content = json.load(f)
+    meta = content.get("audio_meta") or {}
+    task = db.query(VideoTask.custom_title).filter_by(task_id=record.task_id).first()
+    if task is None:
+        raise HTTPException(status_code=404, detail="笔记内容不存在")
+    note_share_dao.increment_view(token)
 
     return R.success({
         "task_id": record.task_id,
         "share_token": token,
         "view_count": (record.view_count or 0) + 1,
-        "note": content,
+        "note": {
+            "markdown": content.get("markdown"),
+            "audio_meta": {
+                "title": task.custom_title or meta.get("title"),
+                "platform": meta.get("platform"),
+                "cover_url": meta.get("cover_url"),
+            },
+        },
     })
 
 

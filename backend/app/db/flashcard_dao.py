@@ -51,15 +51,13 @@ def create_set(
         db.close()
 
 
-def list_sets_by_task(task_id: str, user_id: int) -> List[FlashcardSet]:
+def list_sets(user_id: int, task_id: Optional[str] = None) -> List[FlashcardSet]:
     db = next(get_db())
     try:
-        return (
-            db.query(FlashcardSet)
-            .filter_by(task_id=task_id, user_id=user_id)
-            .order_by(FlashcardSet.created_at.desc())
-            .all()
-        )
+        query = db.query(FlashcardSet).filter_by(user_id=user_id)
+        if task_id is not None:
+            query = query.filter_by(task_id=task_id)
+        return query.order_by(FlashcardSet.created_at.desc(), FlashcardSet.id.desc()).all()
     finally:
         db.close()
 

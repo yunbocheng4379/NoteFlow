@@ -3,6 +3,38 @@ from types import SimpleNamespace
 import pytest
 
 
+def test_registering_generated_metadata_keeps_existing_task_details(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    import app.db.init_db
+    from app.db import video_task_dao
+    from app.db.engine import Base
+    from app.db.models.video_tasks import VideoTask
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+
+    def get_test_db():
+        yield session_factory()
+
+    monkeypatch.setattr(video_task_dao, "get_db", get_test_db)
+    try:
+        video_task_dao.insert_video_task(
+            "video-1", "bilibili", "task-1", status="SUCCESS", credits_used=18,
+            model_name="model-a", video_url="https://www.bilibili.com/video/video-1",
+        )
+        video_task_dao.insert_video_task("video-1", "bilibili", "task-1")
+        with session_factory() as db:
+            assert db.query(VideoTask).count() == 1
+            task = db.query(VideoTask).one()
+            assert task.status == "SUCCESS"
+            assert task.credits_used == 18
+            assert task.model_name == "model-a"
+    finally:
+        engine.dispose()
+
+
 def test_run_note_task_marks_success_only_after_result_is_saved(monkeypatch):
     from app.routers import note as note_router
 

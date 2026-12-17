@@ -3,7 +3,10 @@
  */
 
 const { request } = require('../utils/request');
-const { buildGeneratePayload, normalizeTask } = require('../utils/contracts');
+const { buildGeneratePayload, normalizeTask, unwrapResponse } = require('../utils/contracts');
+const ENV = require('../.env.js');
+const { getAccessToken, clearSession } = require('../utils/auth');
+const { readNoteMarkdown } = require('../utils/markdown-parser');
 const { parseUrl } = require('../utils/platform-detector');
 
 function generateNote(form) {
@@ -11,6 +14,33 @@ function generateNote(form) {
     url: '/api/generate_note',
     method: 'POST',
     data: buildGeneratePayload(form),
+  });
+}
+
+function uploadMedia(file, onProgress) {
+  const token = getAccessToken();
+  return new Promise((resolve, reject) => {
+    const task = wx.uploadFile({
+      url: `${ENV.API_BASE}/api/note-media`,
+      filePath: file.path,
+      name: 'file',
+      formData: { original_name: file.name },
+      header: { Authorization: `Bearer ${token}` },
+      timeout: 180000,
+      success(response) {
+        try {
+          if (response.statusCode === 401 && getAccessToken() === token) clearSession();
+          if (response.statusCode === 413) throw new Error('文件超过服务器允许的大小');
+          const body = JSON.parse(response.data);
+          if (response.statusCode >= 400) throw new Error(body.detail || body.msg || '上传失败，请重试');
+          resolve(unwrapResponse(body));
+        } catch (error) {
+          reject(error instanceof SyntaxError ? new Error('上传服务返回异常，请重试') : error);
+        }
+      },
+      fail: () => reject(new Error('上传中断，请检查网络后重试')),
+    });
+    task.onProgressUpdate?.(({ progress }) => onProgress(progress));
   });
 }
 
@@ -28,13 +58,14 @@ async function getTaskDetail(taskId) {
   return {
     id: taskId,
     title: meta.title || result.title || '未命名笔记',
-    content: result.markdown || result.content || '',
-    platform: meta.platform || result.platform || '',
+    content: readNoteMarkdown(result),
+    platform: response.platform || meta.platform || result.platform || '',
     video_thumbnail: meta.cover_url || result.cover_url || '',
-    video_url: meta.video_url || result.video_url || '',
+    video_url: response.video_url || meta.video_url || result.video_url || '',
+    video_id: response.video_id || '',
     created_at: result.created_at || '',
     credits_used: result.credits_used || 0,
-    model_name: result.model_name || '',
+    model_name: response.model_name || result.model_name || '',
     result,
   };
 }
@@ -53,6 +84,12 @@ module.exports = {
    * @param {boolean} [params.include_summary] - Include summary
    */
   generateNote,
+  uploadMedia,
+  retryTask: (id) => request({
+    url: `/api/tasks/${encodeURIComponent(id)}/retry`,
+    method: 'POST',
+    suppressToast: true,
+  }),
 
   /**
    * Get task status
@@ -73,8 +110,8 @@ module.exports = {
    * @param {string} [params.search] - Search keyword
    * @param {string} [params.platform] - Filter by platform
    */
-  listTasks: async (params = {}) => {
-    const result = await request({ url: '/api/tasks', data: params });
+  listTasks: async (params = {}, { suppressToast = false } = {}) => {
+    const result = await request({ url: '/api/tasks', data: params, suppressToast });
     const records = Array.isArray(result) ? result : result?.items || [];
     return records.map(normalizeTask);
   },
@@ -122,12 +159,15 @@ module.exports = {
    * Get video info preview
    * @param {string} url
    */
-  getVideoInfo: (url) => request({
-    url: '/api/video_info',
-    method: 'POST',
-    data: { video_url: url, platform: parseUrl(url) },
-    suppressToast: true,
-  }),
+  getVideoInfo: async (url) => {
+    const info = await request({
+      url: '/api/video_info',
+      method: 'POST',
+      data: { video_url: url, platform: parseUrl(url) },
+      suppressToast: true,
+    });
+    return { ...info, cover_url: (info.cover_url || '').replace(/^http:\/\//, 'https://') };
+  },
 
   /**
    * Batch generate notes (Pro feature)

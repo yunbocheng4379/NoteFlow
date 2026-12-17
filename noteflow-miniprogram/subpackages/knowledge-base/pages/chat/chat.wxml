@@ -1,61 +1,32 @@
-<!--知识库问答页-->
-<view class="container">
-  <!-- 空状态提示 -->
-  <view class="welcome" wx:if="{{messages.length === 0}}">
-    <view class="welcome-icon">🧠</view>
-    <text class="welcome-title">知识库问答</text>
-    <text class="welcome-desc">基于你的所有笔记内容回答问题。试试问："我这周学到了什么？"</text>
-
-    <view class="suggestions">
-      <text class="suggestion-label">试试这些问题：</text>
-      <view class="suggestion-chips">
-        <text class="chip" data-q="总结最近几篇笔记的核心观点" bindtap="onSuggestion">总结最近几篇笔记的核心观点</text>
-        <text class="chip" data-q="哪些视频提到了 AI 相关内容？" bindtap="onSuggestion">哪些视频提到了 AI 相关内容？</text>
-        <text class="chip" data-q="帮我梳理所有笔记中的知识点" bindtap="onSuggestion">帮我梳理所有笔记中的知识点</text>
+<view class="paper-page"><view class="paper-shell">
+  <text class="paper-title">知识库问答</text>
+  <text class="paper-copy">基于已索引的笔记回答。点击引用可回看原文。</text>
+  <text wx:if="{{loading}}" class="paper-copy">正在读取提问范围和模型…</text>
+  <block wx:else>
+    <view class="feature-top">
+      <picker range="{{scopes}}" range-key="name" value="{{scopeIndex}}" bindchange="onScopeChange" disabled="{{sending}}">
+        <view class="feature-link">{{scope.name || '选择提问范围'}} ›</view>
+      </picker>
+      <picker range="{{models}}" range-key="name" value="{{modelIndex}}" bindchange="onModelChange" disabled="{{!models.length || sending}}">
+        <view class="feature-link">{{models.length ? models[modelIndex].name : '暂无可用模型'}} ›</view>
+      </picker>
+      <button wx:if="{{messages.length}}" class="feature-link" bindtap="onReset" disabled="{{sending}}">新对话</button>
+    </view>
+    <view wx:for="{{messages}}" wx:key="index" class="kb-turn">
+      <chat-bubble message="{{item}}" />
+      <view wx:if="{{item.role === 'assistant' && item.sources.length}}" class="kb-sources">
+        <text class="paper-copy">引用笔记</text>
+        <button wx:for="{{item.sources}}" wx:for-item="source" wx:key="task_id" class="kb-source" data-id="{{source.task_id}}" bindtap="onSource">
+          <text>{{source.title || '查看引用笔记'}}</text><text aria-hidden="true">›</text>
+        </button>
       </view>
+      <text wx:elif="{{item.role === 'assistant'}}" class="paper-copy">这次没有检索到可引用的笔记。</text>
     </view>
-  </view>
-
-  <!-- 消息列表 -->
-  <scroll-view
-    wx:else
-    class="message-list"
-    scroll-y
-    scroll-into-view="{{scrollToView}}"
-    scroll-with-animation
-  >
-    <view
-      wx:for="{{messages}}"
-      wx:key="index"
-      id="msg-{{index}}"
-    >
-      <chat-bubble
-        message="{{item}}"
-        data-index="{{index}}"
-        bind:retry="onRetry"
-      />
+    <chat-bubble wx:if="{{sending}}" loading="{{true}}" />
+    <text wx:if="{{error}}" class="feature-error">{{error}}</text>
+    <view class="paper-card feature-card feature-panel kb-input">
+      <input class="feature-field" value="{{question}}" bindinput="onInput" bindconfirm="onSend" confirm-type="send" maxlength="1000" placeholder="想了解笔记里的什么？" disabled="{{sending}}" />
+      <button class="feature-button" bindtap="onSend" disabled="{{sending || !scope || !models.length || !question}}" loading="{{sending}}">提问</button>
     </view>
-  </scroll-view>
-
-  <!-- 底部输入栏 -->
-  <view class="input-bar">
-    <view class="input-wrapper">
-      <input
-        class="chat-input"
-        value="{{inputValue}}"
-        placeholder="输入问题..."
-        bindinput="onInput"
-        bindconfirm="onSend"
-        confirm-type="send"
-        adjust-position="{{true}}"
-      />
-      <button
-        class="send-btn {{sending ? 'disabled' : ''}}"
-        bindtap="onSend"
-        disabled="{{sending || !hasInput}}"
-      >
-        {{sending ? '...' : '发送'}}
-      </button>
-    </view>
-  </view>
-</view>
+  </block>
+</view></view>

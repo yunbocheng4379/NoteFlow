@@ -1,137 +1,81 @@
 import os
 import subprocess
-from abc import ABC
-from typing import Optional
+from pathlib import Path
+from uuid import uuid4
 
 from app.downloaders.base import Downloader
 from app.enmus.note_enums import DownloadQuality
 from app.models.audio_model import AudioDownloadResult
-import os
-import subprocess
-
-from app.utils.video_helper import save_cover_to_static
+from app.utils.note_uploads import MEDIA_PREFIX, media_input_args, probe_media, resolve_media_file
 
 
-class LocalDownloader(Downloader, ABC):
-    def __init__(self):
-
+class LocalDownloader(Downloader):
+    def __init__(self, user_id: int | None = None):
         super().__init__()
+        self.user_id = user_id
 
+    def download_video(self, video_url: str, output_dir: str | None = None) -> str:
+        return str(resolve_media_file(video_url, self.user_id))
 
-    def extract_cover(self, input_path: str, output_dir: Optional[str] = None) -> str:
-        """
-        从本地视频文件中提取一张封面图（默认取第一帧）
-        :param input_path: 输入视频路径
-        :param output_dir: 输出目录，默认和视频同目录
-        :return: 提取出的封面图片路径
-        """
-        if not os.path.exists(input_path):
-            raise FileNotFoundError(f"输入文件不存在: {input_path}")
-
-        if output_dir is None:
-            output_dir = os.path.dirname(input_path)
-
-        base_name = os.path.splitext(os.path.basename(input_path))[0]
-        output_path = os.path.join(output_dir, f"{base_name}_cover.jpg")
-
-        try:
-            command = [
-                'ffmpeg',
-                '-i', input_path,
-                '-ss', '00:00:01',  # 跳到视频第1秒，防止黑屏
-                '-vframes', '1',  # 只截取一帧
-                '-q:v', '2',  # 输出质量高一点（qscale，2是很高）
-                '-y',  # 覆盖
-                output_path
-            ]
-            subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
-
-            if not os.path.exists(output_path):
-                raise RuntimeError(f"封面图片生成失败: {output_path}")
-
-            return output_path
-        except subprocess.CalledProcessError as e:
-            raise RuntimeError(f"提取封面失败: {output_path}") from e
-
-    def convert_to_mp3(self,input_path: str, output_path: str = None) -> str:
-        """
-        将本地视频文件转为 MP3 音频文件
-        :param input_path: 输入文件路径（如 .mp4）
-        :param output_path: 输出文件路径（可选，默认同目录同名 .mp3）
-        :return: 生成的 mp3 文件路径
-        """
-        if not os.path.exists(input_path):
-            raise FileNotFoundError(f"输入文件不存在: {input_path}")
-
-        if output_path is None:
-            base, _ = os.path.splitext(input_path)
-            output_path = base + ".mp3"
-        try:
-        # 调用 ffmpeg 转换
-            command = [
-                'ffmpeg',
-                '-i', input_path,
-                '-vn',  # 不要视频流
-                '-acodec', 'libmp3lame',  # 使用mp3编码
-                '-y',  # 覆盖输出文件
-                output_path
-            ]
-
-            subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
-
-            if not os.path.exists(output_path):
-                raise RuntimeError(f"mp3 文件生成失败: {output_path}")
-
-            return output_path
-        except subprocess.CalledProcessError as e:
-            raise RuntimeError(f"mp3 文件生成失败: {output_path}") from e
-    def download_video(self, video_url: str, output_dir: str = None) -> str:
-        """
-        处理本地文件路径，返回视频文件路径
-        """
-        if video_url.startswith('/uploads'):
-            project_root = os.getcwd()
-            video_url = os.path.join(project_root, video_url.lstrip('/'))
-            video_url = os.path.normpath(video_url)
-
-        if not os.path.exists(video_url):
-            raise FileNotFoundError()
-        return video_url
     def download(
-            self,
-            video_url: str,
-            output_dir: str = None,
-            quality: DownloadQuality = "fast",
-            need_video: Optional[bool] = False
+        self,
+        video_url: str,
+        output_dir: str | None = None,
+        quality: DownloadQuality = "fast",
+        need_video: bool = False,
+        skip_download: bool = False,
     ) -> AudioDownloadResult:
-        """
-        处理本地文件路径，返回音频元信息
-        """
-        if video_url.startswith('/uploads'):
-            project_root = os.getcwd()
-            video_url = os.path.join(project_root, video_url.lstrip('/'))
-            video_url = os.path.normpath(video_url)
+        path = resolve_media_file(video_url, self.user_id)
+        duration, has_video = probe_media(path)
+        private = video_url.startswith(MEDIA_PREFIX)
+        title_path = path.with_suffix(".title")
+        title = title_path.read_text(encoding="utf-8") if private else path.stem
+        video_id = path.parent.name if private else path.stem
+        audio_path = None
+        cover_url = None
 
-        if not os.path.exists(video_url):
-            raise FileNotFoundError(f"本地文件不存在: {video_url}")
+        if not skip_download:
+            directory = Path(output_dir) if output_dir else Path("data/local_audio")
+            directory.mkdir(parents=True, exist_ok=True)
+            audio_path = directory / f"{uuid4().hex}.mp3"
+            ffmpeg = os.getenv("FFMPEG_BIN_PATH") or "ffmpeg"
+            try:
+                subprocess.run(
+                    [
+                        ffmpeg, "-v", "error", *media_input_args(path), "-i", str(path),
+                        "-vn", "-acodec", "libmp3lame", str(audio_path),
+                    ],
+                    capture_output=True, check=True,
+                )
+            except (OSError, subprocess.SubprocessError):
+                audio_path.unlink(missing_ok=True)
+                raise
 
-        file_name = os.path.basename(video_url)
-        title, _ = os.path.splitext(file_name)
-        print(title, file_name,video_url)
-        file_path=self.convert_to_mp3(video_url)
-        cover_path = self.extract_cover(video_url)
-        cover_url = save_cover_to_static(cover_path)
+            if has_video and not private:
+                from app.utils.video_helper import save_cover_to_static
 
-        print('file——path',file_path)
+                cover_path = directory / f"{video_id}_cover.jpg"
+                try:
+                    subprocess.run(
+                        [
+                            ffmpeg, "-v", "error", "-y", *media_input_args(path), "-i", str(path),
+                            "-frames:v", "1", str(cover_path),
+                        ],
+                        capture_output=True, check=True,
+                    )
+                    cover_url = save_cover_to_static(str(cover_path))
+                except (OSError, subprocess.SubprocessError):
+                    pass
+                finally:
+                    cover_path.unlink(missing_ok=True)
+
         return AudioDownloadResult(
-            file_path=file_path,
+            file_path=str(audio_path) if audio_path else "",
             title=title,
-            duration=0,  # 可选：后续加上读取时长
-            cover_url=cover_url,  # 暂无封面
+            duration=duration,
+            cover_url=cover_url,
             platform="local",
-            video_id=title,
-            raw_info={
-                'path':  file_path
-            },
-            video_path=None
+            video_id=video_id,
+            raw_info={},
+            video_path=str(path) if need_video and has_video and not private else None,
         )

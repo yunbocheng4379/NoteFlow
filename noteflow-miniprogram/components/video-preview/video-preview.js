@@ -30,7 +30,7 @@ Component({
         kuaishou: { name: '快手', color: '#FF4906' },
       };
       const p = map[info.platform] || { name: info.platform || '', color: '#999999' };
-      const totalSec = info.duration || 0;
+      const totalSec = Math.max(0, Math.floor(Number(info.duration) || 0));
       const min = Math.floor(totalSec / 60);
       const sec = totalSec % 60;
       this.setData({

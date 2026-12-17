@@ -1,107 +1,74 @@
-/**
- * 知识库问答页
- *
- * 基于用户所有笔记的 RAG 问答。输入问题后，后端检索相关笔记段落
- * 并调用 LLM 生成回答。支持流式显示。
- */
-const kbService = require('../../../../services/knowledge-base');
+const kb = require('../../services/knowledge-base');
+const { modelApi } = require('../../../../services/model');
+const { openNote } = require('../../../../utils/navigation');
+
+const ALL_NOTES = { id: 0, name: '全部笔记' };
 
 Page({
   data: {
-    messages: [],
-    inputValue: '',
-    hasInput: false,
-    sending: false,
-    scrollToView: '',
-    knowledgeBaseReady: false,
+    scopes: [ALL_NOTES], scope: null, scopeIndex: 0, models: [], modelIndex: 0,
+    messages: [], question: '', loading: true, sending: false, error: '',
   },
 
-  onLoad() {
-    this.checkKBStatus();
+  onLoad({ collectionId }) {
+    this.requestedScope = Number(collectionId) || 0;
+    this.loadOptions();
   },
 
-  async checkKBStatus() {
-    try {
-      const status = await kbService.getKnowledgeBaseStatus();
-      this.setData({ knowledgeBaseReady: status?.ready || status?.indexed_count > 0 });
-    } catch (err) {
-      this.setData({ knowledgeBaseReady: false });
-    }
+  async loadOptions() {
+    this.setData({ loading: true, error: '' });
+    const [models, collections] = await Promise.allSettled([modelApi.getAvailableModels(), kb.listScopes()]);
+    const scopes = [ALL_NOTES, ...(collections.value || [])];
+    const scopeIndex = scopes.findIndex((scope) => scope.id === this.requestedScope);
+    let error = models.reason?.message || collections.reason?.message || '';
+    if (!error && scopeIndex < 0) error = '这个合集不可用，请重新选择提问范围';
+    this.setData({
+      scopes, scope: scopes[scopeIndex] || null, scopeIndex: Math.max(0, scopeIndex),
+      models: models.value || [], modelIndex: 0, loading: false, error,
+    });
   },
 
-  onInput(e) {
-    const inputValue = e.detail.value;
-    this.setData({ inputValue, hasInput: Boolean(inputValue.trim()) });
+  onScopeChange(event) {
+    const scopeIndex = Number(event.detail.value);
+    const scope = this.data.scopes[scopeIndex];
+    if (!scope || this.data.sending || scope.id === this.data.scope?.id) return;
+    this.requestedScope = scope.id;
+    this.conversationId = null;
+    this.setData({ scope, scopeIndex, messages: [], error: '' });
   },
+
+  onReset() {
+    if (this.data.sending) return;
+    this.conversationId = null;
+    this.setData({ messages: [], question: '', error: '' });
+  },
+
+  onModelChange(event) { this.setData({ modelIndex: Number(event.detail.value) }); },
+  onInput(event) { this.setData({ question: event.detail.value }); },
+  onSource(event) { openNote(event.currentTarget.dataset.id); },
 
   async onSend() {
-    const question = this.data.inputValue.trim();
-    if (!question || this.data.sending) return;
-
-    const userMsg = { role: 'user', content: question, timestamp: this._now() };
-    const loadingMsg = { role: 'assistant', content: '', loading: true, timestamp: this._now() };
-
-    const messages = [...this.data.messages, userMsg, loadingMsg];
-    this.setData({
-      messages,
-      inputValue: '',
-      hasInput: false,
-      sending: true,
-      scrollToView: `msg-${messages.length - 1}`,
-    });
-
+    const { scope, question, models, modelIndex, messages, sending } = this.data;
+    const model = models[modelIndex];
+    const prompt = question.trim();
+    if (!scope || !model || !prompt || sending) return;
+    this.setData({ sending: true, error: '', question: '', messages: [...messages, { role: 'user', content: prompt }] });
     try {
-      const result = await kbService.askQuestion({ question });
-
-      const answer = result.answer || result.content || '抱歉，我无法回答这个问题。';
-      const sources = result.sources || [];
-
-      // 构建带来源引用的回答
-      let fullAnswer = answer;
-      if (sources.length > 0) {
-        fullAnswer += '\n\n---\n**参考笔记：**\n';
-        sources.slice(0, 3).forEach((s, i) => {
-          fullAnswer += `\n${i + 1}. ${s.title || '笔记片段'}`;
-        });
+      if (!this.conversationId) {
+        const conversation = await kb.createConversation();
+        if (!conversation?.id) throw new Error('无法创建问答会话');
+        this.conversationId = conversation.id;
       }
-
-      loadingMsg.content = fullAnswer;
-      loadingMsg.loading = false;
-      this.setData({ messages, sending: false, scrollToView: `msg-${messages.length - 1}` });
-    } catch (err) {
-      loadingMsg.content = '回答失败，请重试';
-      loadingMsg.loading = false;
-      loadingMsg.error = true;
-      this.setData({ messages, sending: false });
+      const answer = await kb.ask({
+        conversation_id: this.conversationId, question: prompt,
+        provider_id: model.provider_id, model_name: model.name,
+        ...(scope.id ? { collection_id: scope.id } : {}),
+      });
+      this.setData({ messages: [...this.data.messages, answer] });
+    } catch (error) {
+      this.setData({ question: prompt, messages, error: error.message || '问答失败，请重试' });
+    } finally {
+      this.setData({ sending: false });
     }
-  },
-
-  /** 重试最后一条消息 */
-  onRetry(e) {
-    const { index } = e.currentTarget.dataset;
-    const msg = this.data.messages[index];
-    if (!msg || msg.role !== 'assistant') return;
-
-    // 找到对应的上一条用户消息
-    const userMsg = this.data.messages[index - 1];
-    if (!userMsg || userMsg.role !== 'user') return;
-
-    this.setData({
-      inputValue: userMsg.content,
-      messages: this.data.messages.slice(0, index),
-    });
-    this.onSend();
-  },
-
-  onShareAppMessage() {
-    return {
-      title: 'NoteFlow 知识库 — AI 问答你的所有笔记',
-      path: '/pages/home/home',
-    };
-  },
-
-  _now() {
-    const d = new Date();
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   },
 });

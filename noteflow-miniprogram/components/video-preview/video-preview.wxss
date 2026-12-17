@@ -14,7 +14,7 @@
   left: 0;
   right: 0;
   height: 4rpx;
-  background: #167A6E;
+  background: #343C33;
   z-index: 1;
 }
 
@@ -80,7 +80,7 @@
 
 .error-text {
   font-size: 26rpx;
-  color: #6E8983;
+  color: #73786E;
   text-align: center;
 }
 
@@ -103,10 +103,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #167A6E;
+  color: #343C33;
   font-size: 34rpx;
   font-weight: 700;
-  background: #E6F7F5;
+  background: #EFEEE6;
 }
 
 .duration-tag {
@@ -118,7 +118,7 @@
   border-radius: 6rpx;
 }
 
-.duration-text {
+.duration-tag text {
   color: #FFFFFF;
   font-size: 22rpx;
 }
@@ -144,7 +144,7 @@
 .video-title {
   font-size: 30rpx;
   font-weight: 600;
-  color: #243447;
+  color: #292D2A;
   line-height: 1.4;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -155,7 +155,7 @@
 .video-desc {
   margin-top: 12rpx;
   font-size: 24rpx;
-  color: #6E8983;
+  color: #73786E;
   line-height: 1.5;
   display: -webkit-box;
   -webkit-box-orient: vertical;

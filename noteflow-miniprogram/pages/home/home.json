@@ -1,9 +1,8 @@
 {
   "usingComponents": {
+    "task-card": "/components/task-card/task-card",
     "video-preview": "/components/video-preview/video-preview",
-    "model-selector": "/components/model-selector/model-selector",
-    "credit-badge": "/components/credit-badge/credit-badge",
-    "loading-skeleton": "/components/loading-skeleton/loading-skeleton"
+    "model-selector": "/components/model-selector/model-selector"
   },
   "navigationBarTitleText": "NoteFlow"
 }

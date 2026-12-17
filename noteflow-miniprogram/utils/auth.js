@@ -5,6 +5,12 @@
  */
 
 const { saveSessionPayload } = require('./contracts');
+const sessionClearListeners = new Set();
+
+function onSessionCleared(listener) {
+  sessionClearListeners.add(listener);
+  return () => sessionClearListeners.delete(listener);
+}
 
 function saveSession(result) {
   const session = saveSessionPayload(result);
@@ -151,6 +157,8 @@ function clearSession() {
   app.globalData.isLoggedIn = false;
   app.globalData.userInfo = null;
   app.globalData.credits = 0;
+  app.globalData.activeSubscription = null;
+  sessionClearListeners.forEach(listener => listener());
 }
 
 function logout() {
@@ -247,4 +255,5 @@ module.exports = {
   getWechatUserProfile,
   saveSession,
   clearSession,
+  onSessionCleared,
 };

@@ -1,22 +1,67 @@
-<view class="tools-page">
-  <text class="tools-title">工具</text>
-  <navigator wx:if="{{!signedIn}}" class="tools-card tools-row" url="/pages/login/login">
-    <text>登录后查看可用模型</text><image class="chevron" src="/images/icons/chevron.png" />
-  </navigator>
-  <block wx:else>
-    <view class="tools-card">
-      <view class="tools-row"><view class="item-label"><image src="/images/icons/spark-accent.png" /><text>可用模型</text></view></view>
-      <text class="tools-copy">生成笔记时可直接选择。</text>
-      <view wx:if="{{error}}" class="retry" bindtap="loadTools">{{error}} · 重试</view>
-      <text wx:elif="{{loading}}" class="tools-copy">正在读取模型…</text>
-      <view wx:elif="{{modelNames.length}}" class="model-list">
-        <text wx:for="{{modelNames}}" wx:key="*this" class="model-name">{{item}}</text>
+<view class="paper-page">
+  <view class="paper-shell">
+    <view class="paper-header"><text class="paper-title">工具</text></view>
+
+    <view wx:if="{{!signedIn}}" class="paper-card paper-guest">
+      <view class="paper-illustration" aria-hidden="true">
+        <view class="paper-sheet">
+          <image class="paper-symbol" src="/images/tab/tools-active.png" mode="aspectFit" />
+        </view>
       </view>
-      <text wx:else class="tools-copy">当前暂无可用模型。</text>
+      <text class="paper-heading">登录后使用工具</text>
+      <text class="paper-copy">复习闪记卡，或基于自己的笔记提问。</text>
+      <navigator class="paper-primary" url="/pages/login/login" open-type="navigate">
+        <text>登录 NoteFlow</text>
+        <image class="paper-arrow" src="/images/icons/arrow-white.png" mode="aspectFit" />
+      </navigator>
     </view>
-  </block>
-  <navigator class="tools-card tools-row" url="/pages/account/account" wx:if="{{signedIn}}">
-    <view class="item-label"><image src="/images/icons/profile.png" /><text>账号与安全</text></view>
-    <image class="chevron" src="/images/icons/chevron.png" />
-  </navigator>
+
+    <view wx:else class="tools-stack">
+      <navigator class="paper-card tool-card tool-row" url="/subpackages/flashcards/pages/study/study" hover-class="tool-card-pressed">
+        <view class="paper-row-icon" aria-hidden="true"><image class="paper-row-glyph" src="/images/icons/note.png" mode="aspectFit" /></view>
+        <view class="tool-details"><text class="tool-title">闪记卡复习</text><text class="tool-copy">继续复习电脑和手机生成的卡组</text></view>
+        <image class="paper-chevron" src="/images/icons/chevron.png" mode="aspectFit" />
+      </navigator>
+      <navigator class="paper-card tool-card tool-row" url="/subpackages/knowledge-base/pages/chat/chat" hover-class="tool-card-pressed">
+        <view class="paper-row-icon" aria-hidden="true"><image class="paper-row-glyph" src="/images/icons/spark-accent.png" mode="aspectFit" /></view>
+        <view class="tool-details"><text class="tool-title">知识库问答</text><text class="tool-copy">跨笔记提问，点击引用回看原文</text></view>
+        <image class="paper-chevron" src="/images/icons/chevron.png" mode="aspectFit" />
+      </navigator>
+      <view class="paper-card model-card">
+        <view class="model-heading">
+          <view class="paper-illustration" aria-hidden="true">
+            <view class="paper-sheet">
+              <image class="paper-symbol" src="/images/icons/spark-accent.png" mode="aspectFit" />
+            </view>
+          </view>
+          <view class="model-text">
+            <text class="paper-heading">可用模型</text>
+            <text class="paper-copy">生成笔记时可直接选择。</text>
+          </view>
+        </view>
+
+        <view wx:if="{{error}}" class="model-error">
+          <text>{{error}}</text>
+          <button size="mini" class="tool-action" bindtap="loadTools">重试</button>
+        </view>
+        <text wx:elif="{{loading}}" class="model-status">正在读取模型…</text>
+        <view wx:elif="{{modelNames.length}}" class="model-list">
+          <text wx:for="{{modelNames}}" wx:key="*this" class="model-name">{{item}}</text>
+        </view>
+        <text wx:else class="model-status">当前暂无可用模型。</text>
+      </view>
+
+      <view class="paper-card tool-card tool-row" aria-role="button" bindtap="onOpenAccount"
+        hover-class="tool-card-pressed" hover-start-time="0" hover-stay-time="0">
+        <view class="paper-row-icon" aria-hidden="true">
+          <image class="paper-row-glyph" src="/images/icons/profile.png" mode="aspectFit" />
+        </view>
+        <view class="tool-details">
+          <text class="tool-title">账号与安全</text>
+          <text class="tool-copy">管理手机号和微信绑定</text>
+        </view>
+        <image class="paper-chevron" src="/images/icons/chevron.png" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
 </view>

@@ -7,11 +7,12 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.auth.dependencies import get_current_user
-from app.db import kb_dao
+from app.db import kb_dao, note_collection_dao
 from app.db.engine import get_db
 from app.db.models.users import User
 from app.services.kb_permissions import require_pro
 from app.services.knowledge_base_service import ask_stream as ask_stream_service, get_index_coverage
+from app.services.model import ModelService
 from app.utils.logger import get_logger
 from app.utils.response import ResponseWrapper as R
 
@@ -75,6 +76,7 @@ class AskStreamRequest(BaseModel):
     model_name: str
     enable_thinking: bool = False
     note_task_ids: Optional[List[str]] = None
+    collection_id: Optional[int] = None
 
 
 @router.post("/conversations")
@@ -152,6 +154,16 @@ def ask_stream(data: AskStreamRequest, current_user: User = Depends(get_current_
     if not conv:
         return R.error(msg="会话不存在或无权访问", code=404)
 
+    note_task_ids = data.note_task_ids
+    if data.collection_id is not None:
+        note_task_ids = note_collection_dao.get_item_task_ids(data.collection_id, current_user.id)
+        if note_task_ids is None:
+            return R.error(msg="合集不存在或无权限访问", code=404)
+        if not note_task_ids:
+            return R.error(msg="这个合集没有可供提问的笔记", code=400)
+
+    ModelService.assert_model_accessible(data.provider_id, data.model_name, current_user)
+
     # 预扣电力；余额不足按 SSE error 事件返回
     from app.services.billing.exceptions import InsufficientCreditError
 
@@ -187,7 +199,7 @@ def ask_stream(data: AskStreamRequest, current_user: User = Depends(get_current_
                 model_name=data.model_name,
                 enable_thinking=data.enable_thinking,
                 user_id=current_user.id,
-                note_task_ids=data.note_task_ids,
+                note_task_ids=note_task_ids,
             ):
                 if event.get("type") == "delta":
                     got_any_delta = True

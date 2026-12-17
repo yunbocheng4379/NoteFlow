@@ -1,36 +1,33 @@
-<view class="task-card" bind:tap="onTap" bind:longpress="onLongPress">
-  <view class="card-thumb">
-    <image
-      wx:if="{{thumbnail}}"
-      class="thumb-img"
-      src="{{thumbnail}}"
-      mode="aspectFill"
-      lazy-load
-    />
-    <view wx:else class="thumb-placeholder">
-      <text class="placeholder-icon">NF</text>
+<view class="task-card {{compact ? 'task-card-compact' : ''}}" aria-role="button"
+  hover-class="task-card-pressed" hover-start-time="0" hover-stay-time="0"
+  catch:tap="onTap" catch:longpress="onLongPress">
+  <view class="card-thumb" aria-hidden="true">
+    <image wx:if="{{thumbnail && thumbnail !== unavailableThumbnail}}" class="thumb-img" src="{{thumbnail}}" mode="aspectFill" lazy-load="{{!compact}}" data-thumbnail="{{thumbnail}}" binderror="onThumbnailError" />
+    <image wx:else class="thumb-icon" src="/images/icons/note.png" mode="aspectFit" />
+  </view>
+
+  <view class="card-content">
+    <text class="card-title">{{task.title || '未命名笔记'}}</text>
+    <view class="card-meta">
+      <text class="meta-platform">{{platformLabel}}</text>
+      <block wx:if="{{compact && statusText}}">
+        <text class="meta-divider">·</text>
+        <text>{{statusText}}</text>
+      </block>
+      <block wx:elif="{{!compact && relativeTime}}">
+        <text class="meta-divider">·</text>
+        <text>{{relativeTime}}</text>
+      </block>
+      <block wx:if="{{!compact && task.credits_used}}">
+        <text class="meta-divider">·</text>
+        <text>{{task.credits_used}} 电力</text>
+      </block>
     </view>
-    <view
-      class="platform-badge"
-      style="background-color: {{platformColor}}"
-    >
-      <text class="badge-text">{{platformLabel}}</text>
+    <view class="card-status {{statusClass}}" wx:if="{{!compact && statusText}}">
+      <view class="status-dot"></view>
+      <text>{{statusText}}</text>
     </view>
   </view>
 
-  <view class="card-body">
-    <view class="card-title">{{task.title || '未命名笔记'}}</view>
-    <view class="card-footer">
-      <view class="status-row">
-        <view class="status-dot {{statusClass}}"></view>
-        <text class="status-text">{{statusText}}</text>
-      </view>
-      <view class="meta-row">
-        <text class="meta-credits" wx:if="{{task.credits_used}}">
-          {{task.credits_used}} 积分
-        </text>
-        <text class="meta-time">{{relativeTime}}</text>
-      </view>
-    </view>
-  </view>
+  <image wx:if="{{compact || task.status === 'success'}}" class="card-arrow" src="/images/icons/chevron.png" mode="aspectFit" aria-hidden="true" />
 </view>

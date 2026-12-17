@@ -141,7 +141,9 @@ test('wechat login errors are rendered even before the account fallback is opene
 test('home defers protected configuration until a token is available', () => {
   const source = fs.readFileSync(path.join(__dirname, '../pages/home/home.js'), 'utf8');
 
-  assert.match(source, /onLoad\(\)\s*\{\s*\}/);
+  const onLoad = source.match(/onLoad\(\)\s*\{([\s\S]*?)\n  \},/)?.[1];
+  assert.ok(onLoad);
+  assert.doesNotMatch(onLoad, /loadConfig\(/);
   assert.match(source, /if \(token\) this\.loadConfig\(\)/);
 });
 

@@ -4,9 +4,13 @@ const STATUS_DEFINITIONS = {
   CANCELLED: { key: 'failed', label: '已取消', terminal: true, progress: 100 },
   TIMEOUT: { key: 'failed', label: '处理超时', terminal: true, progress: 100 },
   PENDING: { key: 'pending', label: '排队中', terminal: false, progress: 12 },
+  PARSING: { key: 'processing', label: '解析链接', terminal: false, progress: 18 },
   DOWNLOADING: { key: 'processing', label: '获取视频', terminal: false, progress: 28 },
   TRANSCRIBING: { key: 'processing', label: '转写内容', terminal: false, progress: 52 },
   GENERATING: { key: 'processing', label: '生成笔记', terminal: false, progress: 78 },
+  SUMMARIZING: { key: 'processing', label: '生成笔记', terminal: false, progress: 78 },
+  FORMATTING: { key: 'processing', label: '整理排版', terminal: false, progress: 88 },
+  SAVING: { key: 'processing', label: '保存笔记', terminal: false, progress: 95 },
 };
 
 function normalizeAuthResult(result = {}) {
@@ -30,10 +34,10 @@ function buildGeneratePayload(form = {}) {
   return {
     video_url: form.url || form.video_url || '',
     platform: form.platform || '',
-    quality: form.quality || 'fast',
+    quality: form.quality || 'medium',
     screenshot: Boolean(form.screenshot),
     link: Boolean(form.link),
-    model_name: form.model_name || form.model?.name || '',
+    model_name: form.model_name || form.model?.model_name || form.model?.name || '',
     provider_id: form.provider_id || form.model?.provider_id || form.provider?.id || '',
     format: Array.isArray(form.format) ? form.format : [],
     style: form.style_value || form.style?.value || form.style?.name || '',

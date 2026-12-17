@@ -1,6 +1,1 @@
-{
-  "navigationBarTitleText": "复习闪记卡",
-  "usingComponents": {
-    "empty-state": "/components/empty-state/empty-state"
-  }
-}
+{ "navigationBarTitleText": "复习闪记卡" }

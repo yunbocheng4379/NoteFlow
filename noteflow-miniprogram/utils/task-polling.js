@@ -45,7 +45,7 @@ class TaskPollingManager {
     if (!poller) return;
 
     if (poller.timer) {
-      clearInterval(poller.timer);
+      clearTimeout(poller.timer);
     }
     delete this._pollers[taskId];
   }
@@ -73,15 +73,7 @@ class TaskPollingManager {
   pauseAll() {
     const taskIds = Object.keys(this._pollers);
     taskIds.forEach((id) => {
-      const poller = this._pollers[id];
-      if (poller.timer) {
-        clearInterval(poller.timer);
-        this._pollers[id] = {
-          ...poller,
-          timer: null,
-          paused: true,
-        };
-      }
+      this.pause(id);
     });
   }
 
@@ -127,13 +119,7 @@ class TaskPollingManager {
     const poller = this._pollers[taskId];
     if (!poller || poller.paused) return;
 
-    // Do an immediate first poll
     this._doRequest(taskId);
-
-    // Then set up interval
-    poller.timer = setInterval(() => {
-      this._doRequest(taskId);
-    }, ENV.POLLING_INTERVAL);
   }
 
   async _doRequest(taskId) {
@@ -149,36 +135,32 @@ class TaskPollingManager {
         dedup: false,
       });
 
-      // Call the callback with data
-      if (poller.callback) {
-        poller.callback(data);
-      }
+      if (this._pollers[taskId] !== poller || poller.paused) return;
 
       // Stop polling if terminal state
       const status = mapTaskStatus(data?.status || data?.task_status);
       if (status.terminal) {
         this.stop(taskId);
+        if (poller.callback) poller.callback(data);
+        return;
       }
-
-      // Stop if max attempts reached
-      if (poller.attempts >= ENV.MAX_POLLING_ATTEMPTS) {
-        this.stop(taskId);
-        if (poller.callback) {
-          poller.callback({ status: 'TIMEOUT', message: '任务处理超时，请稍后重试' });
-        }
-      }
+      if (poller.callback) poller.callback(data);
     } catch (err) {
-      if (err?.code === 500) {
+      if (this._pollers[taskId] !== poller || poller.paused) return;
+      if (err?.code === 500 || err?.code === 401 || err?.code === 404) {
         this.stop(taskId);
         if (poller.callback) poller.callback({ status: 'FAILED', message: err.message || '任务生成失败' });
         return;
       }
-
-      // Network errors don't stop polling, but max attempts still apply
-      if (poller.attempts >= ENV.MAX_POLLING_ATTEMPTS) {
-        this.stop(taskId);
-      }
     }
+
+    if (this._pollers[taskId] !== poller || poller.paused) return;
+    if (poller.attempts >= ENV.MAX_POLLING_ATTEMPTS) {
+      this.stop(taskId);
+      if (poller.callback) poller.callback({ status: 'TIMEOUT', message: '等待时间较长，请稍后在笔记列表查看进度' });
+      return;
+    }
+    poller.timer = setTimeout(() => this._doRequest(taskId), ENV.POLLING_INTERVAL);
   }
 }
 

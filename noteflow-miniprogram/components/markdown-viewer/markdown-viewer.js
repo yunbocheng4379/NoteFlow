@@ -11,6 +11,15 @@ Component({
   },
 
   methods: {
+    scrollToHeading(index) {
+      const query = this.createSelectorQuery();
+      query.select(`#note-section-${index}`).boundingClientRect();
+      query.selectViewport().scrollOffset();
+      query.exec(([heading, viewport]) => {
+        if (heading && viewport) wx.pageScrollTo({ scrollTop: Math.max(0, heading.top + viewport.scrollTop - 18), duration: 240 });
+      });
+    },
+
     onImageTap(e) {
       const { src } = e.currentTarget.dataset;
       if (!src) return;

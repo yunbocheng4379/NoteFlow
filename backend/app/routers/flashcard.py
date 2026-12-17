@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import uuid
 from typing import Optional
 from urllib.parse import quote
 
@@ -15,6 +16,7 @@ from app.db import flashcard_dao
 from app.db.engine import get_db
 from app.db.models.users import User
 from app.db.models.video_tasks import VideoTask
+from app.services.model import ModelService
 from app.utils.logger import get_logger
 from app.utils.response import ResponseWrapper as R
 
@@ -70,6 +72,8 @@ def _parse_cards_response(raw: str, expected_count: int) -> list[dict]:
 
     cards = []
     for item in data:
+        if not isinstance(item, dict):
+            continue
         question = (item.get("question") or "").strip()
         answer = (item.get("answer") or "").strip()
         if question and answer:
@@ -85,13 +89,18 @@ def _parse_cards_response(raw: str, expected_count: int) -> list[dict]:
 def generate_flashcards(data: GenerateFlashcardsRequest, current_user: User = Depends(get_current_user)):
     """根据一篇笔记生成一组闪记卡（问答卡片），按模型价格消耗电力。"""
     note_content = _assert_task_owned(data.task_id, current_user.id)
-    markdown = note_content.get("markdown", "")
+    markdown = note_content.get("markdown") or ""
+    if isinstance(markdown, list):
+        markdown = "\n\n".join(section.get("content", "") for section in markdown if isinstance(section, dict))
     if not markdown.strip():
         return R.error(msg="笔记内容为空，无法生成闪记卡", code=400)
+
+    ModelService.assert_model_accessible(data.provider_id, data.model_name, current_user)
 
     from app.services.billing import pricing as billing_pricing, credit_ledger
     from app.services.billing.exceptions import InsufficientCreditError
 
+    billing_task_id = f"flashcard:{uuid.uuid4()}"
     db = next(get_db())
     try:
         required = billing_pricing.calculate_required_credits(db, data.model_name, 0)
@@ -100,7 +109,7 @@ def generate_flashcards(data: GenerateFlashcardsRequest, current_user: User = De
                 db,
                 user_id=current_user.id,
                 amount=required,
-                task_id=data.task_id,
+                task_id=billing_task_id,
                 model_name=data.model_name,
                 note=f"生成闪记卡 ({data.card_count} 张)",
             )
@@ -140,31 +149,30 @@ def generate_flashcards(data: GenerateFlashcardsRequest, current_user: User = De
             },
         )
         cards = _parse_cards_response(raw, data.card_count)
+        title = (note_content.get("audio_meta") or {}).get("title") or data.task_id
+        flashcard_set = flashcard_dao.create_set(
+            user_id=current_user.id,
+            task_id=data.task_id,
+            title=title,
+            custom_prompt=data.custom_prompt,
+            card_count=len(cards),
+            provider_id=data.provider_id,
+            model_name=data.model_name,
+            cards=cards,
+        )
     except Exception as e:
         logger.error(f"生成闪记卡失败 (task_id={data.task_id}): {e}")
         from app.services.billing import credit_ledger as _ledger
         refund_db = next(get_db())
         try:
-            _ledger.refund(refund_db, task_id=data.task_id)
+            _ledger.refund(refund_db, task_id=billing_task_id)
             refund_db.commit()
         except Exception as re:
             refund_db.rollback()
             logger.error(f"生成闪记卡失败后退费异常 (task_id={data.task_id}): {re}")
         finally:
             refund_db.close()
-        return R.error(msg=f"生成失败: {e}", code=500)
-
-    title = note_content.get("audio_meta", {}).get("title") or data.task_id
-    flashcard_set = flashcard_dao.create_set(
-        user_id=current_user.id,
-        task_id=data.task_id,
-        title=title,
-        custom_prompt=data.custom_prompt,
-        card_count=len(cards),
-        provider_id=data.provider_id,
-        model_name=data.model_name,
-        cards=cards,
-    )
+        return R.error(msg="闪记卡生成失败，请稍后重试", code=500)
 
     return R.success({
         "set_id": flashcard_set.id,
@@ -174,18 +182,23 @@ def generate_flashcards(data: GenerateFlashcardsRequest, current_user: User = De
     })
 
 
+@router.get("/sets")
+def list_all_flashcard_sets(current_user: User = Depends(get_current_user)):
+    return list_flashcard_sets(None, current_user)
+
+
 @router.get("/sets/{task_id}")
-def list_flashcard_sets(task_id: str, current_user: User = Depends(get_current_user)):
-    """列出某篇笔记已生成过的闪记卡组。"""
-    sets = flashcard_dao.list_sets_by_task(task_id, current_user.id)
+def list_flashcard_sets(task_id: Optional[str], current_user: User = Depends(get_current_user)):
+    """列出当前账号的闪记卡组，可按笔记筛选。"""
     return R.success([
         {
-            "id": s.id,
-            "title": s.title,
-            "card_count": s.card_count,
-            "created_at": s.created_at.isoformat() if s.created_at else None,
+            "id": deck.id,
+            "title": deck.title,
+            "task_id": deck.task_id,
+            "card_count": deck.card_count,
+            "created_at": deck.created_at.isoformat() if deck.created_at else None,
         }
-        for s in sets
+        for deck in flashcard_dao.list_sets(current_user.id, task_id)
     ])
 
 

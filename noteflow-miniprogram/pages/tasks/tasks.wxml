@@ -1,16 +1,70 @@
-<scroll-view class="tasks-page" scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled="{{isLoggedIn}}" bindrefresherrefresh="onPullDownRefresh">
-  <view class="tasks-shell">
-    <view class="tasks-header"><view><text class="eyebrow">YOUR LIBRARY</text><text class="page-title">我的笔记</text></view><text class="tasks-count" wx:if="{{isLoggedIn}}">{{tasks.length}} 条记录</text></view>
+<view class="paper-page">
+  <view class="paper-shell">
+    <view class="paper-header tasks-header">
+      <view>
+        <text class="paper-title">我的笔记</text>
+        <text wx:if="{{isLoggedIn && !loading && !loadError}}" class="notes-count">{{tasks.length}} 份笔记</text>
+      </view>
+      <navigator wx:if="{{isLoggedIn}}" class="new-button" url="/pages/home/home" open-type="switchTab" hover-class="new-button-active">
+        <view class="new-icon" aria-hidden="true"></view>
+        <text>新建笔记</text>
+      </navigator>
+    </view>
 
-    <navigator wx:if="{{!isLoggedIn}}" class="login-card card-accent" url="/pages/login/login" open-type="navigate"><view class="login-mark">↗</view><view class="login-copy"><text class="login-title">登录后查看你的笔记</text><text class="login-desc">生成记录会在这里持续保存。</text></view><view class="login-action">登录 ›</view></navigator>
+    <view wx:if="{{!isLoggedIn}}" class="paper-card paper-guest">
+      <view class="paper-illustration" aria-hidden="true">
+        <view class="paper-sheet">
+          <image class="paper-symbol" src="/images/icons/note.png" mode="aspectFit" />
+        </view>
+      </view>
+      <text class="paper-heading">登录后查看笔记</text>
+      <text class="paper-copy">登录后可在手机和电脑上继续阅读同一账号的笔记。</text>
+      <navigator class="login-card paper-primary" url="/pages/login/login" open-type="navigate">
+        <text>登录 NoteFlow</text>
+        <image class="paper-arrow" src="/images/icons/arrow-white.png" mode="aspectFit" />
+      </navigator>
+    </view>
 
-    <block wx:elif="{{!loading && !loadError}}">
-      <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}"><view class="filter-row"><block wx:for="{{filters}}" wx:key="key"><view class="filter-pill {{filter === item.key ? 'filter-active' : ''}}" data-filter="{{item.key}}" bind:tap="onFilterChange">{{item.label}}</view></block></view></scroll-view>
-      <view wx:if="{{filteredTasks.length === 0}}" class="empty-state"><view class="empty-orbit">·</view><text class="empty-title">{{filter === 'all' ? '还没有笔记' : '这个状态下暂无笔记'}}</text><text class="empty-desc">{{filter === 'all' ? '回到首页，粘贴一个视频链接开始。' : '换一个筛选条件看看。'}}</text><view wx:if="{{filter === 'all'}}" class="empty-action" bind:tap="onGoHome">去生成一份 ›</view></view>
-      <view wx:else class="task-list"><block wx:for="{{filteredTasks}}" wx:key="id"><task-card task="{{item}}" bind:tap="onTaskTap" bind:longpress="onTaskLongPress" /></block></view>
+    <loading-skeleton wx:elif="{{loading}}" variant="list" />
+
+    <view wx:elif="{{loadError}}" class="paper-card state-card">
+      <text class="paper-heading">暂时无法加载笔记</text>
+      <text class="paper-copy">{{loadError}}</text>
+      <button class="secondary-action" bindtap="onRetry">重新加载</button>
+    </view>
+
+    <block wx:else>
+      <view class="notes-toolbar">
+        <input wx:if="{{tasks.length}}" class="notes-search" value="{{keyword}}" bindinput="onSearch" placeholder="搜索笔记标题或关键词" confirm-type="search" />
+        <navigator class="feature-link" url="/subpackages/collections/pages/list/list">合集 ›</navigator>
+      </view>
+      <view wx:if="{{tasks.length}}" class="filter-row">
+        <button
+          wx:for="{{filters}}"
+          wx:key="key"
+          class="filter-button {{filter === item.key ? 'filter-active' : ''}}"
+          data-filter="{{item.key}}"
+          aria-pressed="{{filter === item.key}}"
+          bindtap="onFilterChange"
+        >{{item.label}}</button>
+      </view>
+
+      <view wx:if="{{!filteredTasks.length}}" class="paper-card state-card empty-card">
+        <view class="state-icon" aria-hidden="true">
+          <image class="state-icon-image" src="/images/icons/note.png" mode="aspectFit" />
+        </view>
+        <text class="paper-heading">{{keyword ? '没有匹配的笔记' : (filter === 'all' ? '还没有笔记' : '该状态下暂无笔记')}}</text>
+        <text wx:if="{{!tasks.length}}" class="paper-copy">粘贴一个视频链接，生成你的第一份笔记。</text>
+        <button wx:if="{{!tasks.length}}" class="secondary-action" bindtap="onGoHome">生成笔记</button>
+        <button wx:elif="{{!keyword}}" class="secondary-action" data-filter="all" bindtap="onFilterChange">查看全部</button>
+      </view>
+
+      <view wx:else class="task-list">
+        <view wx:for="{{filteredTasks}}" wx:key="id" class="task-entry">
+          <task-card task="{{item}}" bind:notetap="onTaskTap" bind:notelongpress="onTaskLongPress" />
+          <button wx:if="{{item.status === 'failed' && item.retryable}}" class="feature-link task-retry" loading="{{retrying[item.id]}}" disabled="{{retrying[item.id]}}" data-id="{{item.id}}" bindtap="onRetryTask">按原设置重试</button>
+        </view>
+      </view>
     </block>
-
-    <view wx:elif="{{loadError}}" class="error-card card-accent"><text class="error-title">暂时加载不了笔记</text><text class="error-desc">{{loadError}}</text><view class="error-action" bind:tap="onRetry">重新加载</view></view>
-    <loading-skeleton wx:if="{{loading && isLoggedIn}}" variant="list" />
   </view>
-</scroll-view>
+</view>
