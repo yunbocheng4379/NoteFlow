@@ -12,19 +12,50 @@
       </view>
     </view>
 
-    <view wx:if="{{!localMedia && !uploading}}" class="input-card">
-      <view class="input-heading"><view class="input-label"><image class="ui-icon" src="/images/icons/link.png" /><text>视频链接</text></view><view wx:if="{{videoUrl}}" class="clear-button" bindtap="onClearUrl"><image src="/images/icons/close.png" /></view><text wx:else class="input-tag">自动识别</text></view>
-      <input class="url-input" value="{{videoUrl}}" placeholder="在这里粘贴视频链接…" placeholder-style="color:#A0A197" bindinput="onUrlInput" bindconfirm="parseVideoUrl" confirm-type="done" />
-      <view class="input-footer"><text wx:if="{{urlLoading}}" class="inline-status">正在读取视频信息…</text><text wx:elif="{{urlError}}" class="inline-error">{{urlError}}</text><text wx:else class="input-hint">支持 B站、YouTube、抖音、快手</text><text wx:if="{{urlError && videoUrl}}" class="retry-link" bindtap="onRetryParse">重试</text></view>
+    <view class="input-card">
+      <view wx:if="{{localMedia}}" class="source-panel">
+        <view class="input-heading">
+          <text class="input-label">本地文件</text>
+          <button class="media-text-button" bindtap="onClearLocalMedia" disabled="{{submitting}}">移除</button>
+        </view>
+        <text class="media-name">{{localMedia.title}}</text>
+      </view>
+
+      <view wx:elif="{{uploading}}" class="source-panel" aria-live="polite">
+        <view class="input-heading">
+          <text class="input-label">{{uploadProgress < 100 ? '正在上传文件' : '正在检查文件'}}</text>
+          <text class="media-percent">{{uploadProgress}}%</text>
+        </view>
+        <progress class="media-progress" percent="{{uploadProgress}}" stroke-width="4" activeColor="#167A6E" backgroundColor="#E9EAE1" />
+      </view>
+
+      <block wx:else>
+        <view class="source-panel">
+          <view class="input-heading">
+            <view class="input-label"><image class="ui-icon" src="/images/icons/link.png" /><text>视频链接</text></view>
+            <view wx:if="{{videoUrl}}" class="clear-button" bindtap="onClearUrl"><image src="/images/icons/close.png" /></view>
+            <text wx:else class="input-tag">自动识别</text>
+          </view>
+          <input class="url-input" value="{{videoUrl}}" placeholder="在这里粘贴视频链接…" placeholder-style="color:#A0A197" bindinput="onUrlInput" bindconfirm="parseVideoUrl" confirm-type="done" />
+          <view class="input-footer">
+            <text wx:if="{{urlLoading}}" class="inline-status">正在读取视频信息…</text>
+            <text wx:elif="{{urlError}}" class="inline-error">{{urlError}}</text>
+            <text wx:else class="input-hint">支持 B站、YouTube、抖音、快手</text>
+            <text wx:if="{{urlError && videoUrl}}" class="retry-link" bindtap="onRetryParse">重试</text>
+          </view>
+        </view>
+        <view class="media-row {{submitting ? 'media-row-disabled' : ''}}" bindtap="onChooseLocalMedia" hover-class="{{submitting ? 'none' : 'media-row-pressed'}}" aria-role="button" aria-disabled="{{submitting}}" aria-label="上传本地文件，可从相册或微信聊天选择">
+          <view class="media-glyph" aria-hidden="true"><view class="media-glyph-stem"></view></view>
+          <text class="media-row-title">上传本地文件</text>
+          <text class="media-row-source">相册 · 微信聊天</text>
+          <image class="media-chevron" src="/images/icons/chevron.png" mode="aspectFit" aria-hidden="true" />
+        </view>
+        <view wx:if="{{uploadError}}" class="media-error">
+          <text>{{uploadError}}</text>
+          <button class="media-text-button" bindtap="onRetryUpload">重试</button>
+        </view>
+      </block>
     </view>
-    <view wx:if="{{localMedia}}" class="input-card media-file">
-      <view class="input-heading"><text class="input-label">本地文件</text><button class="feature-link" bindtap="onClearLocalMedia">移除</button></view>
-      <text class="media-name">{{localMedia.title}}</text>
-    </view>
-    <button wx:else class="media-button" bindtap="onChooseLocalMedia" disabled="{{uploading || submitting}}">
-      {{uploading ? (uploadProgress < 100 ? '正在上传 ' + uploadProgress + '%' : '正在检查文件…') : '从相册或微信聊天上传'}}
-    </button>
-    <view wx:if="{{uploadError}}" class="media-error"><text>{{uploadError}}</text><button class="feature-link" bindtap="onRetryUpload">重试上传</button></view>
     <video-preview wx:if="{{!localMedia && (urlParsed || urlLoading)}}" videoInfo="{{videoInfo}}" loading="{{urlLoading}}" error="{{urlError}}" />
     <text wx:if="{{isLoggedIn && configError}}" class="inline-error" bindtap="loadConfig">{{configError}} · 重试</text>
     <view wx:if="{{urlParsed}}" class="config-card" bindtap="onOpenModelSelector"><view class="config-heading"><text>生成偏好</text><text class="config-edit">调整</text></view><view class="config-row"><view class="config-item"><text class="config-label">AI 模型</text><text class="config-value">{{selectedModel ? selectedModel.name : (modelsLoading ? '正在加载' : '暂无可用模型')}}</text></view><view class="config-divider"></view><view class="config-item"><text class="config-label">笔记风格</text><text class="config-value">{{selectedStyle ? selectedStyle.name : '默认风格'}}</text></view><image class="config-arrow" src="/images/icons/chevron.png" /></view></view>
