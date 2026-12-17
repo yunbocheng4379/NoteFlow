@@ -28,10 +28,7 @@
     "disableUseStrict": false,
     "ignoreDevUnusedFiles": false,
     "babelSetting": {
-      "ignore": [
-      { "type": "folder", "value": "tests" },
-      { "type": "folder", "value": "scripts" }
-    ],
+      "ignore": [],
       "disablePlugins": [],
       "outputPath": ""
     },
